@@ -1,0 +1,28 @@
+version: 2
+capability: competition_search
+query: 查找公开的多模态 / 智能体评测挑战赛
+materials: [competition]
+dimensions:
+- id: interactive_evaluation
+  name: 交互式多模态评测
+  criterion: 赛题包含多模态输入与交互式评测协议；只有静态问答的比赛不算。
+  terms: [multimodal agent challenge, interactive benchmark, visual tool use]
+- id: agent_harness
+  name: Agent Harness 评测
+  criterion: 赛题提供工具调用、沙箱或长程任务环境；纯模型打分不算。
+  terms: [tool use competition, agent sandbox challenge, long-horizon task]
+scope:
+  sources: [kaggle_competitions, aicrowd]
+  timezone: Asia/Shanghai
+  include_ended: false
+  max_results_per_source: 20
+  budget:
+    max_requests: 40
+    max_pages_per_query: 3
+    time_budget_s: 600
+tracking:
+  enabled: false
+assumptions:
+- 只采集公开赛题的元数据与规则链接，不下载数据文件，不提交。
+- 截止日期缺失时保留并标注，不猜测状态。
+- AIcrowd 需要 AICROWD_TOKEN；Kaggle 需要 KAGGLE_USERNAME/KAGGLE_KEY。

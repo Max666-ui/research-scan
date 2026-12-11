@@ -1,0 +1,27 @@
+version: 2
+capability: web_tracking
+query: 查找智能体评测、长程 Harness 与多模态记忆的一手资料
+materials: [report, article, announcement]
+dimensions:
+- id: evaluation_protocol
+  name: 智能体评测协议
+  criterion: 描述长程工具调用评测的任务、指标或协议；无评测设置的产品简讯不算。
+  terms: [tool-use evaluation, agent benchmark protocol, long-horizon task]
+- id: harness_engineering
+  name: Harness 工程实践
+  criterion: 描述 agent 运行循环、上下文管理、沙箱或工具接入的工程实现；纯产品发布不算。
+  terms: [agent harness, context engineering, sandbox, tool orchestration]
+scope:
+  sources: [openai_news, anthropic_sitemap, deepmind_blog, google_research_blog,
+            msr_blog, qwen_blog, bytedance_seed, meituan_tech]
+  timezone: Asia/Shanghai
+  max_items_per_source: 20
+  # budget:
+  #   max_requests: 20
+  #   max_pages_per_query: 1
+  #   time_budget_s: 300
+tracking:
+  enabled: false
+assumptions:
+- 默认窗口为最近 90 天；如需更长窗口，请显式填写 from/to。
+- terms 只用于本地排序，不硬过滤；是否命中由 DSH 按 criterion 判断。

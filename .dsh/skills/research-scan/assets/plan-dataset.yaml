@@ -1,0 +1,29 @@
+version: 2
+capability: dataset_search
+query: 找智能体记忆相关的数据集和评测体系
+materials: [dataset, benchmark]
+dimensions:
+- id: agent_memory
+  name: 智能体记忆
+  criterion: 数据包含跨会话记忆、检索或记忆评测任务；仅通用对话语料不算。
+  terms: [agent memory, long-term memory, memory benchmark]
+scope:
+  sources: [hf_datasets, kaggle_datasets]
+  tasks: []
+  licenses: []
+  languages: []
+  modalities: []
+  from: 2024-01-01
+  to: 2026-12-09
+  include_benchmarks: true
+  max_results_per_source: 30
+  enrich_top_per_source: 10
+  sort: relevance
+  timezone: Asia/Shanghai
+tracking:
+  enabled: false
+assumptions:
+- 这是草案模板，采集前按用户需求修改并确认，不是默认检索主题。
+- 评测体系指 benchmark 数据集与 OpenML 任务和指标，不含实时 leaderboard。
+- 缺少 HF_TOKEN 时 gated 数据集仅保留元数据；不访问私有数据或下载数据文件。
+- 各来源热度口径不同，不生成跨来源总分。

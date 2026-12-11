@@ -1,0 +1,968 @@
+# research-scan 权威来源注册表（curated v2.0）
+#
+# 定位：只保留「一手、权威、可稳定获得、与多模态 Harness / Agent 评测强相关」的来源。
+# 规则：
+#   1. 一手优先（官方 API / RSS / sitemap / 官方会议或期刊全文库），不收录二手媒体与社区聚合。
+#   2. 无法可靠获得的来源不收录（DBLP、Codabench、CodaLab、OpenDataLab、ModelScope、Papers with Code 等）。
+#   3. 需要用户本地配置凭据的权威来源保留；凭据只从调用目录 .env 或环境变量读取。
+#   4. 渠道不是维度：来源只出现在 scope.sources / materials，不写进 dimensions。
+#
+# 字段：
+#   capability           paper_search | dataset_search | github_tracking | web_tracking | competition_search
+#   adapter              现有 Python 适配器 ID；null 表示尚无适配器
+#   aliases              plan.scope.sources 中沿用的旧 ID（如 github / huggingface / kaggle）
+#   implemented          当前是否可执行（由 adapter 是否为 null 决定，二者必须一致）
+#   legacy               是否仅保留兼容、默认不进入新 plan
+#   roles                venue | primary | watch | leaderboard | competition | dataset
+#   materials            paper | report | article | announcement | dataset | benchmark | competition | repository | release
+#   access               api | rss | atom | sitemap | html_list | manual
+#   auth                 none | api_key | basic | token
+#   credential           凭据的环境变量名；auth=none 时为 null
+#   credential_required  选中该来源时是否必须配置凭据
+#   dedupe_key           arxiv_id | doi | canonical_url | repo_id | dataset_id | competition_url | title_year
+#   status               verified_working | requires_credential | verified_blocked | unverified
+#   priority             P0 | P1 | P2
+
+version: 2
+updated: "2026-12-10"
+
+policy:
+  include:
+    - 官方论文库与会议/期刊全文库
+    - 一手实验室技术报告、模型卡、官方博客
+    - 一手工程团队博客（与 agent / 多模态 / 推理基础设施相关）
+    - 官方数据集、榜单与挑战赛平台
+    - 代码与发布（GitHub 公开 API / Releases）
+  exclude:
+    - 社交媒体平台及其第三方桥接
+    - 二手媒体、社区论坛、聚合日报（作为证据来源时）
+    - 无法通过公开 API / RSS / 稳定 SSR 页面获得的站点
+    - 已失效或被反爬拦截的站点（DBLP、Codabench、CodaLab、Papers with Code 等）
+
+access_types:
+  api: "官方 JSON/Atom 查询接口；需要分页、配额与结构校验"
+  rss: "RSS 2.0 feed；条目身份用 canonical URL"
+  atom: "Atom feed；content 可能是 HTML，需要清洗"
+  sitemap: "sitemap.xml 发现 URL；用 lastmod 做增量，正文另行抽取"
+  html_list: "服务端渲染的列表页；必须带选择器/URL 正则，失败要报错"
+  manual: "用户手工提供的清单或导出文件"
+
+sources:
+  # ===========================================================================
+  # 论文与学术 venue（10）
+  # ===========================================================================
+  - id: arxiv
+    label: arXiv
+    capability: paper_search
+    adapter: arxiv
+    implemented: true
+    roles: [venue]
+    materials: [paper]
+    access: api
+    endpoint: "https://export.arxiv.org/api/query"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 3 s"
+    pagination: "start + max_results；100/页；硬上限 1000"
+    fields: [title, authors, abstract, published, updated, categories, doi, comment, journal_ref]
+    evidence_fields: [title, abstract]
+    dedupe_key: arxiv_id
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "总数在 opensearch:totalResults；深分页易 429，需要 per-host 冷却与 max_pages 预算。"
+
+  - id: openreview
+    label: OpenReview API v2
+    capability: paper_search
+    adapter: openreview
+    implemented: true
+    roles: [venue]
+    materials: [paper]
+    access: api
+    endpoint: "https://api2.openreview.net/notes/search"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / s"
+    pagination: "offset + limit；按 venue/invitation 过滤"
+    fields: [title, abstract, authors, venue, venueid, pdf, keywords, cdate, mdate]
+    evidence_fields: [title, abstract]
+    dedupe_key: canonical_url
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "ICLR/NeurIPS/COLM/TMLR 的投稿与评审；search 会命中 review，需按 invitations/venue 过滤。"
+
+  - id: hf_daily_papers
+    label: Hugging Face Daily Papers
+    capability: paper_search
+    adapter: hf_daily_papers
+    implemented: true
+    roles: [venue]
+    materials: [paper]
+    access: api
+    endpoint: "https://huggingface.co/api/daily_papers"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / s"
+    pagination: "limit + date"
+    fields: [paper.id, paper.title, paper.summary, paper.upvotes, paper.githubRepo, paper.ai_summary, paper.ai_keywords]
+    evidence_fields: [paper.title, paper.summary, paper.ai_summary]
+    dedupe_key: arxiv_id
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "社区精选 + 热度 + AI 摘要；只作为发现层，证据回落到 arXiv/官方 PDF。"
+
+  - id: openaccess_thecvf
+    label: CVF Open Access
+    capability: paper_search
+    adapter: null
+    implemented: false
+    roles: [venue]
+    materials: [paper]
+    access: html_list
+    endpoint: "https://openaccess.thecvf.com/menu"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "按会议/年份/Workshop"
+    fields: [title, authors, abstract, pdf, supp]
+    evidence_fields: [title, abstract]
+    dedupe_key: canonical_url
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "CVPR/ICCV 及 Workshop 全部免费 PDF；HTML 列表稳定。由 paper_search 的会议届次适配器覆盖（cvpr/iccv），无需单独 adapter。"
+
+  - id: ecva_proceedings
+    label: ECVA Proceedings
+    capability: paper_search
+    adapter: null
+    implemented: false
+    roles: [venue]
+    materials: [paper]
+    access: html_list
+    endpoint: "https://www.ecva.net/papers.php"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "单页 3.6 MB；按年份切分"
+    fields: [title, authors, pdf]
+    evidence_fields: [title]
+    dedupe_key: canonical_url
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "ECCV 官方免费 PDF；整页解析注意超时与内存。由 paper_search 的会议届次适配器覆盖（eccv），无需单独 adapter。"
+
+  - id: mlr_press
+    label: PMLR（ICML / AISTATS 等）
+    capability: paper_search
+    adapter: null
+    implemented: false
+    roles: [venue]
+    materials: [paper]
+    access: html_list
+    endpoint: "https://proceedings.mlr.press/"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "按卷/年份"
+    fields: [title, authors, abstract, pdf]
+    evidence_fields: [title, abstract]
+    dedupe_key: canonical_url
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "由 paper_search 的会议届次适配器覆盖（icml），无需单独 adapter。"
+
+  - id: acl_anthology
+    label: ACL Anthology
+    capability: paper_search
+    adapter: null
+    implemented: false
+    roles: [venue]
+    materials: [paper]
+    access: html_list
+    endpoint: "https://aclanthology.org/"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "按 venue/年份"
+    fields: [title, authors, abstract, pdf, doi]
+    evidence_fields: [title, abstract]
+    dedupe_key: doi
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "ACL/EMNLP/NAACL/TACL 永久免费 PDF。由 paper_search 的会议届次适配器覆盖（acl），无需单独 adapter。"
+
+  - id: neurips_proceedings
+    label: NeurIPS Proceedings
+    capability: paper_search
+    adapter: null
+    implemented: false
+    roles: [venue]
+    materials: [paper]
+    access: html_list
+    endpoint: "https://proceedings.neurips.cc/"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "按年份/卷"
+    fields: [title, authors, pdf, abstract]
+    evidence_fields: [title, abstract]
+    dedupe_key: canonical_url
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "Datasets & Benchmarks Track 是评测集与 harness 基准的首发地之一。由 paper_search 的会议届次适配器覆盖（neurips），无需单独 adapter。"
+
+  - id: openalex
+    label: OpenAlex
+    capability: paper_search
+    adapter: openalex
+    implemented: true
+    roles: [venue]
+    materials: [paper]
+    access: api
+    endpoint: "https://api.openalex.org/works"
+    auth: api_key
+    credential: OPENALEX_API_KEY
+    credential_required: true
+    rate_limit: "按 key 配额"
+    pagination: "per-page + cursor"
+    fields: [title, authors, publication_date, doi, primary_location, cited_by_count, best_oa_location]
+    evidence_fields: [title, abstract]
+    dedupe_key: doi
+    priority: P1
+    status: requires_credential
+    verified_at: "2026-12-10"
+    notes: "无 key 实测 429 daily_budget；用于机构/作者/引用与 OA 预印本回退。"
+
+  - id: semantic_scholar
+    label: Semantic Scholar Graph API
+    capability: paper_search
+    adapter: semantic_scholar
+    implemented: true
+    roles: [venue]
+    materials: [paper]
+    access: api
+    endpoint: "https://api.semanticscholar.org/graph/v1/paper/search"
+    auth: api_key
+    credential: S2_API_KEY
+    credential_required: true
+    rate_limit: "按 key 配额"
+    pagination: "offset + limit"
+    fields: [title, abstract, year, authors, citationCount, externalIds, openAccessPdf]
+    evidence_fields: [title, abstract]
+    dedupe_key: doi
+    priority: P1
+    status: requires_credential
+    verified_at: "2026-12-10"
+    notes: "无 key 实测 429；有 key 后用于引用链扩展与 related papers。"
+
+  # ===========================================================================
+  # 一手实验室 / 技术报告 / 模型卡（12）
+  # ===========================================================================
+  - id: hf_models
+    label: Hugging Face Models（model card）
+    capability: web_tracking
+    adapter: null
+    implemented: false
+    roles: [primary]
+    materials: [report]
+    access: api
+    endpoint: "https://huggingface.co/api/models"
+    auth: none
+    credential: HF_TOKEN
+    credential_required: false
+    rate_limit: "1 request / s"
+    pagination: "limit + search + full=true"
+    fields: [id, downloads, likes, lastModified, createdAt, tags, pipeline_tag, cardData, trendingScore]
+    evidence_fields: [cardData.description, README]
+    dedupe_key: canonical_url
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "model card README：/models/{id}/raw/main/README.md；gated 需要 HF_TOKEN。"
+
+  - id: openai_news
+    label: OpenAI News
+    capability: web_tracking
+    adapter: rss
+    implemented: true
+    roles: [primary]
+    materials: [report, announcement]
+    access: rss
+    endpoint: "https://openai.com/news/rss.xml"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "feed"
+    fields: [title, description, link, guid, category, pubDate]
+    evidence_fields: [title, description]
+    dedupe_key: canonical_url
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "description 只有 1–2 句；技术报告正文需另行抽取。"
+
+  - id: anthropic_sitemap
+    label: Anthropic Research / Engineering
+    capability: web_tracking
+    adapter: sitemap
+    implemented: true
+    roles: [primary]
+    materials: [report, article]
+    access: sitemap
+    endpoint: "https://www.anthropic.com/sitemap.xml"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "urlset"
+    fields: [loc, lastmod]
+    evidence_fields: [page.title, page.description]
+    dedupe_key: canonical_url
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "无 RSS（/rss.xml 404）；sitemap 79 KB；Agent Harness / Evals 一手重镇。"
+
+  - id: deepmind_blog
+    label: Google DeepMind Blog
+    capability: web_tracking
+    adapter: rss
+    implemented: true
+    roles: [primary]
+    materials: [report, article]
+    access: rss
+    endpoint: "https://deepmind.google/blog/rss.xml"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "feed"
+    fields: [title, link, description, pubDate, guid]
+    evidence_fields: [title, description]
+    dedupe_key: canonical_url
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "description 常为空，需要取正文。"
+
+  - id: google_research_blog
+    label: Google Research Blog
+    capability: web_tracking
+    adapter: rss
+    implemented: true
+    roles: [primary]
+    materials: [article, report]
+    access: rss
+    endpoint: "https://research.google/blog/rss/"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "feed"
+    fields: [title, link, description, pubDate]
+    evidence_fields: [title, description]
+    dedupe_key: canonical_url
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+
+  - id: msr_blog
+    label: Microsoft Research Blog
+    capability: web_tracking
+    adapter: rss
+    implemented: true
+    roles: [primary]
+    materials: [report, article]
+    access: rss
+    endpoint: "https://www.microsoft.com/en-us/research/feed/"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "feed"
+    fields: [title, link, dc:creator, pubDate, category, description, content:encoded]
+    evidence_fields: [title, description, content:encoded]
+    dedupe_key: canonical_url
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "curl 会 403，浏览器 UA 200；全文在 content:encoded。"
+
+  - id: nvidia_blog
+    label: NVIDIA Technical Blog
+    capability: web_tracking
+    adapter: null
+    implemented: false
+    roles: [primary]
+    materials: [article, report]
+    access: atom
+    endpoint: "https://developer.nvidia.com/blog/feed/"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "feed"
+    fields: [title, author, link, updated, published, category, summary, content]
+    evidence_fields: [title, summary, content]
+    dedupe_key: canonical_url
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+
+  - id: apple_ml
+    label: Apple Machine Learning Research
+    capability: web_tracking
+    adapter: null
+    implemented: false
+    roles: [primary]
+    materials: [report, paper]
+    access: rss
+    endpoint: "https://machinelearning.apple.com/rss.xml"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "feed"
+    fields: [title, link, description, pubDate]
+    evidence_fields: [title, description]
+    dedupe_key: canonical_url
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "description 是截断摘要。"
+
+  - id: qwen_blog
+    label: Qwen Blog
+    capability: web_tracking
+    adapter: rss
+    implemented: true
+    roles: [primary]
+    materials: [report, announcement]
+    access: rss
+    endpoint: "https://qwenlm.github.io/blog/index.xml"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "feed"
+    fields: [title, link, pubDate, description]
+    evidence_fields: [title, description]
+    dedupe_key: canonical_url
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "中文团队里最规整；description 含长摘要。"
+
+  - id: deepseek_docs
+    label: DeepSeek API Docs / Updates
+    capability: web_tracking
+    adapter: null
+    implemented: false
+    roles: [primary]
+    materials: [announcement, report]
+    access: sitemap
+    endpoint: "https://api-docs.deepseek.com/sitemap.xml"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "urlset"
+    fields: [loc, lastmod]
+    evidence_fields: [page.title, page.description]
+    dedupe_key: canonical_url
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "无 RSS；/updates/ 是 changelog，适合版本追踪。"
+
+  - id: bytedance_seed
+    label: ByteDance Seed
+    capability: web_tracking
+    adapter: sitemap
+    implemented: true
+    roles: [primary]
+    materials: [report, announcement]
+    access: sitemap
+    endpoint: "https://seed.bytedance.com/sitemap.xml"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "urlset"
+    fields: [loc, lastmod]
+    evidence_fields: [page.title, page.description]
+    dedupe_key: canonical_url
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "Next.js 站点，正文抽取需验证；M3-Agent / M3-Bench 相关。"
+
+  - id: manus_blog
+    label: Manus Blog
+    capability: web_tracking
+    adapter: null
+    implemented: false
+    roles: [primary]
+    materials: [report, article]
+    access: html_list
+    endpoint: "https://manus.im/blog"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "列表页"
+    fields: [title, url, date, description, content]
+    evidence_fields: [title, description, content]
+    dedupe_key: canonical_url
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "无 RSS（/blog/rss.xml 404）；长程 Harness / Context Engineering 复盘的一手源。"
+
+  # ===========================================================================
+  # 一手工程团队（6）
+  # ===========================================================================
+  - id: meituan_tech
+    label: 美团技术团队
+    capability: web_tracking
+    adapter: rss
+    implemented: true
+    roles: [primary]
+    materials: [article, report]
+    access: rss
+    endpoint: "https://tech.meituan.com/rss.xml"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "feed"
+    fields: [title, link, pubDate, description, content:encoded, dc:creator]
+    evidence_fields: [title, description, content:encoded]
+    dedupe_key: canonical_url
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "全文 feed；近期有 AIDE / AutoResearch / 推理引擎等 agent 工程长文。"
+
+  - id: meta_engineering
+    label: Meta Engineering
+    capability: web_tracking
+    adapter: null
+    implemented: false
+    roles: [primary]
+    materials: [article]
+    access: rss
+    endpoint: "https://engineering.fb.com/feed/"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "feed"
+    fields: [title, link, description, pubDate, category]
+    evidence_fields: [title, description]
+    dedupe_key: canonical_url
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+
+  - id: netflix_tech
+    label: Netflix Tech Blog
+    capability: web_tracking
+    adapter: null
+    implemented: false
+    roles: [primary]
+    materials: [article]
+    access: rss
+    endpoint: "https://netflixtechblog.com/feed"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "feed"
+    fields: [title, link, description, pubDate]
+    evidence_fields: [title, description]
+    dedupe_key: canonical_url
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+
+  - id: cloudflare_blog
+    label: Cloudflare Blog
+    capability: web_tracking
+    adapter: null
+    implemented: false
+    roles: [primary]
+    materials: [article]
+    access: rss
+    endpoint: "https://blog.cloudflare.com/rss/"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "feed"
+    fields: [title, link, description, pubDate]
+    evidence_fields: [title, description]
+    dedupe_key: canonical_url
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+
+  - id: aws_ml_blog
+    label: AWS Machine Learning Blog
+    capability: web_tracking
+    adapter: null
+    implemented: false
+    roles: [primary]
+    materials: [article, report]
+    access: rss
+    endpoint: "https://aws.amazon.com/blogs/machine-learning/feed/"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "feed"
+    fields: [title, link, description, pubDate, category]
+    evidence_fields: [title, description]
+    dedupe_key: canonical_url
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+
+  - id: databricks_blog
+    label: Databricks Blog
+    capability: web_tracking
+    adapter: null
+    implemented: false
+    roles: [primary]
+    materials: [article, report]
+    access: rss
+    endpoint: "https://www.databricks.com/feed"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / 2 s"
+    pagination: "feed"
+    fields: [title, link, description, pubDate]
+    evidence_fields: [title, description]
+    dedupe_key: canonical_url
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+
+  # ===========================================================================
+  # 数据集 / 榜单 / 竞赛（6）
+  # ===========================================================================
+  - id: hf_datasets
+    label: Hugging Face Datasets
+    capability: dataset_search
+    adapter: huggingface
+    aliases: [huggingface]
+    implemented: true
+    roles: [dataset]
+    materials: [dataset, benchmark]
+    access: api
+    endpoint: "https://huggingface.co/api/datasets"
+    auth: none
+    credential: HF_TOKEN
+    credential_required: false
+    rate_limit: "1 request / s"
+    pagination: "limit + search + full=true；无 cursor"
+    fields: [id, downloads, likes, lastModified, tags, gated, cardData]
+    evidence_fields: [cardData, README]
+    dedupe_key: dataset_id
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "HF_TOKEN 可选，仅用于 gated 数据集；公开元数据无需凭据。"
+
+  - id: kaggle_datasets
+    label: Kaggle Datasets
+    capability: dataset_search
+    adapter: kaggle
+    aliases: [kaggle]
+    implemented: true
+    roles: [dataset]
+    materials: [dataset, benchmark]
+    access: api
+    endpoint: "https://www.kaggle.com/api/v1/datasets/list"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / s"
+    pagination: "page + pageSize"
+    fields: [ref, title, subtitle, totalBytes, downloadCount, voteCount, licenseName, lastUpdated, tags]
+    evidence_fields: [subtitle]
+    dedupe_key: dataset_id
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+
+  - id: openml
+    label: OpenML（legacy）
+    capability: dataset_search
+    adapter: openml
+    implemented: true
+    legacy: true
+    roles: [dataset]
+    materials: [dataset, benchmark]
+    access: api
+    endpoint: "https://www.openml.org/api/v1/json/data/list"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / s"
+    pagination: "limit/offset"
+    fields: [did, name, quality, upload_date, licence, description, tasks]
+    evidence_fields: [description]
+    dedupe_key: dataset_id
+    priority: P2
+    status: verified_blocked
+    verified_at: "2026-12-09"
+    notes: "legacy 适配器保留以兼容现有测试与旧 run；本轮 14 个查询全部 412，默认不进入新 plan。"
+
+  - id: lmarena_hf
+    label: LMArena Leaderboard（HF dataset）
+    capability: dataset_search
+    adapter: null
+    implemented: false
+    roles: [leaderboard]
+    materials: [benchmark]
+    access: api
+    endpoint: "https://huggingface.co/api/datasets/lmarena-ai/leaderboard-dataset/parquet/text/latest"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / s"
+    pagination: "parquet 分片"
+    fields: [model_name, organization, license, rating, rating_lower, rating_upper, vote_count, rank, category]
+    evidence_fields: [model_name, category]
+    dedupe_key: dataset_id
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "CC BY 4.0；不抓 arena.ai（bot 防护）。"
+
+  - id: kaggle_competitions
+    label: Kaggle Competitions
+    capability: competition_search
+    adapter: kaggle_competitions
+    implemented: true
+    roles: [competition]
+    materials: [competition]
+    access: api
+    endpoint: "https://www.kaggle.com/api/v1/competitions/list"
+    auth: basic
+    credential: KAGGLE_USERNAME/KAGGLE_KEY
+    credential_required: true
+    rate_limit: "1 request / s"
+    pagination: "page + pageSize"
+    fields: [id, ref, title, description, deadline, category, reward, teamCount, evaluationMetric]
+    evidence_fields: [description]
+    dedupe_key: competition_url
+    priority: P1
+    status: requires_credential
+    verified_at: "2026-12-10"
+    notes: "datasets 公开但 competitions 需 Basic Auth；只存元数据，不下载数据文件。"
+
+  - id: aicrowd
+    label: AIcrowd
+    capability: competition_search
+    adapter: aicrowd
+    implemented: true
+    roles: [competition]
+    materials: [competition]
+    access: api
+    endpoint: "https://api.aicrowd.com/challenges"
+    auth: token
+    credential: AICROWD_TOKEN
+    credential_required: true
+    rate_limit: "1 request / s"
+    pagination: "page + per_page"
+    fields: [id, title, description, evaluation_metric, deadline, prize, status]
+    evidence_fields: [description]
+    dedupe_key: competition_url
+    priority: P1
+    status: requires_credential
+    verified_at: "2026-12-10"
+    notes: "需 Authorization: Token <token>；CVPR/NeurIPS challenge 常用托管。"
+
+  - id: evalai
+    label: EvalAI
+    capability: competition_search
+    adapter: null
+    implemented: false
+    roles: [competition]
+    materials: [competition]
+    access: api
+    endpoint: "https://eval.ai/api/schema/"
+    auth: token
+    credential: EVALAI_TOKEN
+    credential_required: true
+    rate_limit: "1 request / s"
+    pagination: "OpenAPI；列表接口需认证"
+    fields: [challenge, title, description, evaluation_metric, deadline, leaderboard]
+    evidence_fields: [description]
+    dedupe_key: competition_url
+    priority: P2
+    status: requires_credential
+    verified_at: "2026-12-10"
+    notes: "列表接口需认证且未验证，阶段 5 不启用；plan 选中返回 source_not_implemented。"
+
+  # ===========================================================================
+  # 代码与发布（3）
+  # ===========================================================================
+  - id: github_search
+    label: GitHub Search
+    capability: github_tracking
+    adapter: github
+    aliases: [github]
+    implemented: true
+    roles: [watch]
+    materials: [repository]
+    access: api
+    endpoint: "https://api.github.com/search/repositories"
+    auth: api_key
+    credential: GITHUB_TOKEN
+    credential_required: false
+    rate_limit: "无 token 约 10 次/分；有 token 约 30 次/分"
+    pagination: "page + per_page=100；总数上限 1000"
+    fields: [full_name, html_url, description, stargazers_count, forks_count, language, topics, license, created_at, pushed_at]
+    evidence_fields: [description, README]
+    dedupe_key: repo_id
+    priority: P0
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "GITHUB_TOKEN 可选；无 token 降级为元数据榜单，跳过 README/release。"
+
+  - id: github_releases
+    label: GitHub Releases Atom
+    capability: github_tracking
+    adapter: null
+    implemented: false
+    roles: [watch]
+    materials: [release]
+    access: atom
+    endpoint: "https://github.com/{owner}/{repo}/releases.atom"
+    auth: none
+    credential: null
+    credential_required: false
+    rate_limit: "1 request / s"
+    pagination: "feed"
+    fields: [title, updated, link, content, author]
+    evidence_fields: [title, content]
+    dedupe_key: canonical_url
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "pytorch 的 feed 含 trunk/<sha> 噪声，需按 semver 过滤。"
+
+  - id: github_org
+    label: GitHub Organization
+    capability: github_tracking
+    adapter: null
+    implemented: false
+    roles: [watch]
+    materials: [repository]
+    access: api
+    endpoint: "https://api.github.com/orgs/{org}/repos"
+    auth: api_key
+    credential: GITHUB_TOKEN
+    credential_required: false
+    rate_limit: "无 token 60 次/小时；有 token 5000 次/小时"
+    pagination: "page + per_page"
+    fields: [full_name, html_url, description, pushed_at, stargazers_count, topics]
+    evidence_fields: [description]
+    dedupe_key: repo_id
+    priority: P1
+    status: verified_working
+    verified_at: "2026-12-10"
+    notes: "用于盯防 Tier-0 组织的新仓。"
+
+# ---------------------------------------------------------------------------
+# 凭据：只从调用目录 .env 或环境变量读取，只放 header，不写产物、不输出明文。
+# ---------------------------------------------------------------------------
+credentials:
+  - name: GITHUB_TOKEN
+    for: github_search / github_org
+    required: false
+    note: "无 token 仍可搜索，降级为元数据榜单。"
+  - name: OPENALEX_API_KEY
+    for: openalex
+    required: true
+    note: "选中 OpenAlex 时必填；否则 429。免费申请：POST /api-keys。"
+  - name: S2_API_KEY
+    for: semantic_scholar
+    required: true
+    note: "选中 Semantic Scholar 时必填；无 key 会 429。"
+  - name: HF_TOKEN
+    for: hf_datasets / hf_models
+    required: false
+    note: "仅 gated 数据集/模型需要；公开元数据无需。"
+  - name: KAGGLE_USERNAME
+    for: kaggle_competitions
+    required: true
+    note: "与 KAGGLE_KEY 一起使用 Basic Auth；Kaggle datasets 不需要。"
+  - name: KAGGLE_KEY
+    for: kaggle_competitions
+    required: true
+    note: "与 KAGGLE_USERNAME 配对。"
+  - name: AICROWD_TOKEN
+    for: aicrowd
+    required: true
+    note: "Authorization: Token <token>。"
+  - name: EVALAI_TOKEN
+    for: evalai
+    required: true
+    note: "EvalAI 列表接口需要认证；未验证 token 可用性。"
+
+# ---------------------------------------------------------------------------
+# watch_targets：仓库/组织级追踪对象（不是来源；统一走 GitHub Releases/Commits API）。
+# ---------------------------------------------------------------------------
+watch_targets:
+  # 评测 harness（7）
+  - {id: lmms_eval, kind: repo, target: EvolvingLMMs-Lab/lmms-eval, domain: eval, events: [release, tag, commit], priority: P0, notes: "多模态统一评测 harness，覆盖 100+ 基准。"}
+  - {id: vlmevalkit, kind: repo, target: open-compass/VLMEvalKit, domain: eval, events: [release, tag, commit], priority: P0, notes: "上海 AI Lab 多模态评测工具箱。"}
+  - {id: hal_harness, kind: repo, target: princeton-pli/hal-harness, domain: eval, events: [release, commit], priority: P0, notes: "Holistic Agent Leaderboard，准确率+成本联合评估。"}
+  - {id: inspect_ai, kind: repo, target: UKGovernmentBEIS/inspect_ai, domain: eval, events: [release, tag, commit], priority: P0, notes: "英国 AISI 工业级 agent 评测框架。"}
+  - {id: osworld, kind: repo, target: xlang-ai/OSWorld, domain: eval, events: [release, commit, pull_request], priority: P0, notes: "真实 OS GUI 交互基准。"}
+  - {id: visualwebarena, kind: repo, target: web-arena-x/visualwebarena, domain: eval, events: [release, commit, pull_request], priority: P1, notes: "视觉网页交互基准。"}
+  - {id: swebench, kind: repo, target: SWE-bench/SWE-bench, domain: eval, events: [release, tag, commit], priority: P1, notes: "含 Multimodal 分支；软件工程修复基准。"}
+
+  # 上下文工程 / 记忆栈（6）
+  - {id: m3_agent, kind: repo, target: ByteDance-Seed/m3-agent, domain: memory, events: [release, commit], priority: P0, notes: "音视频长期记忆图谱 + M3-Bench，直接相关。"}
+  - {id: openviking, kind: repo, target: volcengine/OpenViking, domain: memory, events: [release, tag, commit], priority: P1, notes: "viking:// 上下文文件系统；AGPL-3.0。"}
+  - {id: seekdb, kind: repo, target: oceanbase/seekdb, domain: memory, events: [release, tag], priority: P1, notes: "AI 原生混合检索数据库；Apache-2.0。"}
+  - {id: letta, kind: repo, target: letta-ai/letta, domain: memory, events: [release, tag, commit], priority: P1, notes: "MemGPT 自编辑记忆运行时；Apache-2.0。"}
+  - {id: mem0, kind: repo, target: mem0ai/mem0, domain: memory, events: [release, tag], priority: P1, notes: "原子事实蒸馏记忆层；Apache-2.0。"}
+  - {id: graphiti, kind: repo, target: getzep/graphiti, domain: memory, events: [release, tag], priority: P1, notes: "双时态时序知识图谱。"}
+
+  # 组织级监控（9）
+  - {id: org_anthropics, kind: org, target: anthropics, domain: lab, events: [release, commit], priority: P0, notes: "Claude / Agent SDK / 工程参考实现。"}
+  - {id: org_mcp, kind: org, target: modelcontextprotocol, domain: lab, events: [release, commit], priority: P1, notes: "MCP 规范与 SDK。"}
+  - {id: org_openai, kind: org, target: openai, domain: lab, events: [release, commit], priority: P0, notes: "OpenAI 官方开源实现（evals / agents / whisper 等）。"}
+  - {id: org_facebookresearch, kind: org, target: facebookresearch, domain: lab, events: [release, commit], priority: P0, notes: "Meta FAIR 开源实现；多模态与评测相关。"}
+  - {id: org_google_deepmind, kind: org, target: google-deepmind, domain: lab, events: [release, commit], priority: P1, notes: "DeepMind 官方开源实现。"}
+  - {id: org_qwen, kind: org, target: QwenLM, domain: lab, events: [release, commit], priority: P0, notes: "Qwen 系列与 Qwen-Agent。"}
+  - {id: org_deepseek, kind: org, target: deepseek-ai, domain: lab, events: [release, commit], priority: P0, notes: "技术报告常随主仓首发。"}
+  - {id: org_thudm, kind: org, target: THUDM, domain: lab, events: [release, commit], priority: P1, notes: "GLM / Agent 相关工作。"}
+  - {id: org_open_compass, kind: org, target: open-compass, domain: lab, events: [release, commit], priority: P0, notes: "司南评测体系与 OpenCompass。"}
+  - {id: org_bytedance_seed, kind: org, target: ByteDance-Seed, domain: lab, events: [release, commit], priority: P0, notes: "Seed 多模态 / Agent 研究。"}
+  - {id: org_tencent_hunyuan, kind: org, target: Tencent-Hunyuan, domain: lab, events: [release, commit], priority: P1, notes: "混元多模态与开源组件。"}
+  - {id: org_oceanbase, kind: org, target: oceanbase, domain: lab, events: [release, commit], priority: P1, notes: "seekdb / MCP 生态。"}

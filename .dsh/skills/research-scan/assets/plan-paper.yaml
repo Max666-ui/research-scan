@@ -1,0 +1,31 @@
+version: 2
+capability: paper_search
+query: 找智能体记忆的论文
+dimensions:
+- id: agent_memory
+  name: 智能体记忆
+  criterion: 智能体检索历史记忆参与后续决策；仅参数知识不算。
+  terms:
+  - agent memory
+  - episodic memory
+scope:
+  sources:
+  - arxiv
+  from: '2026-11-01'
+  to: '2026-11-30'
+  timezone: Asia/Shanghai
+  editions: []
+  arxiv_categories: []
+  domain_words: []
+  # budget:
+  #   max_requests: 80
+  #   max_pages_per_query: 3
+  #   time_budget_s: 600
+  # 如需按会议届次采集，将 cvpr 加入 sources，并设 editions: [cvpr2026]。
+  # 仅在相应来源加入 sources 后使用以下选项：
+  # openreview_venues: [ICLR, NeurIPS, COLM, TMLR]
+  # hf_daily_limit: 50
+tracking:
+  enabled: false
+assumptions:
+- 这是草案模板，执行前须按实际需求修改并由用户确认。

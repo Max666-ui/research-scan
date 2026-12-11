@@ -1,0 +1,25 @@
+version: 2
+capability: dataset_search
+query: 查找可用于分类评测的 benchmark 数据集
+materials: [benchmark]
+dimensions:
+- id: classification
+  name: 分类评测
+  criterion: 有明确分类任务、评测数据或协议；仅无任务定义的原始数据不算。
+  terms: [iris]
+scope:
+  sources: [hf_datasets, kaggle_datasets]
+  tasks: []
+  licenses: []
+  languages: []
+  modalities: []
+  include_benchmarks: true
+  max_results_per_source: 30
+  enrich_top_per_source: 10
+  sort: relevance
+  timezone: Asia/Shanghai
+tracking:
+  enabled: false
+assumptions:
+- 这是待用户确认的示例；不含实时 leaderboard 或 SOTA 排名。
+- HF 仅凭强信号标 benchmark-like；OpenML 返回结构化评测任务，指标缺失时不补写。

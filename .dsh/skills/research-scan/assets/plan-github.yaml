@@ -1,0 +1,32 @@
+version: 2
+capability: github_tracking
+query: 找一些高收藏、最近活跃的 agent memory 开源项目，做选型对比
+materials: [repository]
+dimensions:
+- id: memory_layer
+  name: 长期记忆层
+  criterion: 提供跨会话记忆的存储或检索能力；仅上下文拼接、纯 prompt 不算。
+  terms: [agent memory, long-term memory, memory layer]
+scope:
+  mode: discover
+  sources: [github_search]
+  min_stars: 1000
+  pushed_within_days: 90
+  created_within_days: null
+  languages: []
+  topics: []
+  include_archived: false
+  include_forks: false
+  search_in: [name, description, topics]
+  max_results: 100
+  enrich_top: 15
+  include_readme: true
+  include_releases: true
+  sort: stars
+  timezone: Asia/Shanghai
+tracking:
+  enabled: false
+assumptions:
+- 这是草案模板，执行前须按实际需求修改并由用户确认。
+- 高收藏 + 近期活跃不代表质量或增长最快；stars 是 snapshot_at 时刻的快照。
+- 未配置 GITHUB_TOKEN 时仅使用搜索元数据，跳过 README 和 release 富化。
