@@ -101,8 +101,8 @@ python .dsh/skills/research-scan/scripts/run.py --json sources --implemented
 ### 5. 对助手描述你的需求
 
 例如把这段话发给 DSH。
-
-> 请用 research-scan 技能，帮我做一次「多角色智能体 Agent Loop（音视频侧）」的完整资料扫描。
+```text
+请用 research-scan 技能，帮我做一次「多角色智能体 Agent Loop（音视频侧）」的完整资料扫描。
 
 目标：形成一份可指导选型/立项的资料地图，覆盖论文、技术报告与工程博客、开源项目、数据集/benchmark、比赛与评测任务；时间 2024-01-01 至今，中英文都看。
 
@@ -132,6 +132,7 @@ python .dsh/skills/research-scan/scripts/run.py --json sources --implemented
 - 预算：每个 plan max_requests 200、max_pages_per_query 3、time_budget_s 1800；不够再调。
 
 输出：每份报告的绝对路径 + 一份总览。总览里给出 Top 推荐、三条技术路线对比、评测缺口和下一步建议。
+```
 
 ## 想自己运行命令
 
