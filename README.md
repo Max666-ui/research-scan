@@ -102,9 +102,36 @@ python .dsh/skills/research-scan/scripts/run.py --json sources --implemented
 
 例如把这段话发给 DSH。
 
-> 使用 research-scan，调研最近三个月 agent 长期记忆相关论文。先用 arXiv，给我看检索维度、时间范围和入选标准，确认后再采集。最终按技术路线整理中文报告，附原文证据、来源链接和覆盖缺口。
+> 请用 research-scan 技能，帮我做一次「多角色智能体 Agent Loop（音视频侧）」的完整资料扫描。
 
-也可以寻找高收藏、最近活跃的开源项目，或盘点某个方向的数据集和挑战赛。跨能力的任务会拆成多个计划，按确认的顺序执行。
+目标：形成一份可指导选型/立项的资料地图，覆盖论文、技术报告与工程博客、开源项目、数据集/benchmark、比赛与评测任务；时间 2024-01-01 至今，中英文都看。
+
+请按 5 个能力分别建 plan，不要合成一个 plan，建议顺序：
+1）paper_search：arXiv + OpenReview + HF Daily Papers + CVPR/ICCV/ECCV/NeurIPS/ACL/ICML/AAAI 2024–2026；
+2）web_tracking：OpenAI、Anthropic、Google DeepMind、Google Research、Microsoft Research、Qwen、ByteDance Seed、美团技术团队；
+3）github_tracking discover：stars ≥ 1000，近 180 天有 push；
+4）dataset_search：Hugging Face + Kaggle，dataset/benchmark；
+5）competition_search：Kaggle + AIcrowd，进行中和已结束都看。
+
+建议维度（你可以调整，但先给我确认）：
+- loop_architecture：多角色协作、规划-执行-评审、反思循环、工具调用循环；单轮提示或单模型能力提升不算。
+- av_agent：以视频/音频/视听内容为主要输入或输出，并具备规划或工具调用行为；纯 ASR、纯视频描述、纯图像任务不算。
+- memory_context：多模态记忆、长上下文、上下文工程、状态管理；只做普通 RAG 不算。
+- evaluation：agent 评测、长视频/音视频交互评测、工具调用评测；只报静态准确率不算。
+- engineering：agent harness、沙箱、编排运行时、工程实现；纯产品公告不算。
+
+每个维度给 3–5 个英文检索词，criterion 写清「纳入、排除、证据依据」。先 plan-check，再 probe；probe 出现 over_broad 或 dead，先改草稿，不要直接 collect。
+
+执行要求：
+- 先检查我当前工作目录里已有的笔记、书目、旧报告，用于 duplicate_of；
+- 每个 plan 先展示维度、来源、时间/届次、凭据、预算、假设，确认后再采集；
+- 用 brief 粗筛、shortlist 精读，证据必须逐字来自冻结候选；
+- 每个能力一份报告，最后加一份 00-overview 总览；每份报告都要通过 report-lint；
+- 明确写覆盖缺口（限流、无 token、来源失败、题名预筛漏检），不要把「没抓到」写成「没有」；
+- 不下载比赛数据，不抓公众号，不伪造链接、日期或证据；
+- 预算：每个 plan max_requests 200、max_pages_per_query 3、time_budget_s 1800；不够再调。
+
+输出：每份报告的绝对路径 + 一份总览。总览里给出 Top 推荐、三条技术路线对比、评测缺口和下一步建议。
 
 ## 想自己运行命令
 
