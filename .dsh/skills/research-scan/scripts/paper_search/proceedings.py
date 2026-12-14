@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html import unescape
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
@@ -29,6 +29,18 @@ class Edition:
     @property
     def year(self):
         return self.key.split()[1]
+
+    def needs_review(self, start, end):
+        return not self.start and (start > f"{self.year}-01-01" or end < f"{self.year}-12-31")
+
+
+def matching_editions(source, start, end, selected):
+    """Use inclusive conference dates when known, otherwise intersect the calendar year."""
+    return [e for e in CATALOGS.values()
+            if e.venue.lower() == source
+            and (source not in selected or int(e.year) in selected[source])
+            and (e.start or f"{e.year}-01-01") <= end
+            and (e.end or f"{e.year}-12-31") >= start]
 
 
 def cvf(venue, year, start, end):
@@ -73,6 +85,17 @@ for year, volume in PMLR.items():
     CATALOGS[f"AAAI {year}"] = Edition(f"AAAI {year}", None, None, index, index)
 
 
+# Official main-program dates. The NeurIPS catalog above is the Sydney site.
+for key, start, end, schedule in (
+    ("AAAI 2026", "2026-01-22", "2026-01-25", "https://aaai.org/wp-content/uploads/2026/01/AAAI-26-Opening-Ceremony.pdf#page=10"),
+    ("ACL 2026", "2026-07-05", "2026-07-07", "https://2026.aclweb.org/"),
+    ("ICML 2026", "2026-07-07", "2026-07-09", "https://icml.cc/Conferences/2026/Dates"),
+    ("IJCAI 2026", "2026-08-18", "2026-08-21", "https://2026.ijcai.org/at-a-glance2/"),
+    ("NEURIPS 2026", "2026-12-08", "2026-12-10", "https://neurips.cc/Conferences/2026/Dates"),
+):
+    CATALOGS[key] = replace(CATALOGS[key], start=start, end=end, schedule=schedule)
+
+
 def edition_years():
     return {source: sorted(int(edition.year) for edition in CATALOGS.values()
                            if edition.venue.lower() == source) for source in PROCEEDINGS}
@@ -98,19 +121,15 @@ def proceedings_jobs(window: Window, config, sources, selected=None):
     ))
     groups = [topic_terms]
     for source in sources:
-        editions = [edition for edition in CATALOGS.values() if edition.venue.lower() == source]
-        years = (selected or {}).get(source)
-        matching = [edition for edition in editions if (
-            int(edition.year) in years if years else
-            edition.start and edition.start <= window.end and edition.end >= window.start
-        )]
+        matching = matching_editions(source, window.start, window.end, selected or {})
         if not matching:
-            omitted.append(f"{source.upper()} 没有匹配的届次，可用 --edition 指定会议年份")
+            omitted.append(f"{source.upper()} 没有匹配的届次，请检查日期范围")
         for edition in matching:
             jobs.append({
                 "id": f"{source}/catalog/{edition.year}", "edition": edition.key, "name": edition.key,
                 "source": source, "window": window.__dict__, "groups": groups, "topic_terms": topic_terms,
-                "query": edition.index, "by_year": bool(years), "cursor": None, "status": "pending", "pages": 0,
+                "query": edition.index, "by_year": not edition.start,
+                "date_uncertain": edition.needs_review(window.start, window.end), "cursor": None, "status": "pending", "pages": 0,
             })
     return jobs, omitted
 
@@ -386,8 +405,9 @@ class Proceedings:
             records.append(Paper(
                 title=title, authors=[compact(author.findtext("first", "") + " " + author.findtext("last", ""))
                                       for author in item.findall("author")],
-                abstract=abstract or None, date=None, edition_year=int(edition.year),
-                date_basis="conference:edition_year", kind="proceedings-article", venue=edition.key,
+                abstract=abstract or None, date=edition.start, conference_end=edition.end, edition_year=int(edition.year),
+                date_basis="conference:main_conference_period" if edition.start else "conference:edition_year",
+                kind="proceedings-article", venue=edition.key,
                 url=url, source="acl", source_id=source_id, doi=doi_id(item.findtext("doi")),
                 official_url=url, official_venue="ACL", date_source_url=edition.schedule,
             ))
@@ -418,10 +438,11 @@ class Proceedings:
             records.append(Paper(
                 title=title, authors=[compact(f"{author.get('given', '')} {author.get('family', '')}")
                                       for author in item.get("author", [])],
-                abstract=abstract or None, date=None, edition_year=year,
-                date_basis="conference:edition_year", kind="proceedings-article", venue=edition.key,
+                abstract=abstract or None, date=edition.start, conference_end=edition.end, edition_year=year,
+                date_basis="conference:main_conference_period" if edition.start else "conference:edition_year",
+                kind="proceedings-article", venue=edition.key,
                 url=url, source="aaai", source_id=doi, doi=doi, official_url=url, official_venue="AAAI",
-                date_source_url="https://aaai.org/aaai-publications/aaai-conference-proceedings/",
+                date_source_url=edition.schedule,
             ))
         cursor = next_cursor if len(items) == params["rows"] else None
         return Page(records, cursor, upstream_total=message.get("total-results"))

@@ -2,13 +2,14 @@
 
 ## 所有权与阶段
 
-DSH 理解需求、拟定并确认 plan、按维度判断候选、按工作目录去重、写中文报告。Python 采集并保存检查点、归并明确同 ID 副本、冻结候选、校验连续原文，不调用模型。
+DSH 理解需求、按需求确定 plan、按维度判断候选、按工作目录去重、写中文报告。Python 采集并保存检查点、归并明确同 ID 副本、冻结候选、校验连续原文，不调用模型。
 保留用户任务目录为 cwd。默认状态目录为 `.research-assistant/`，如指定全局 `--state-dir`，后续命令沿用。
 
 | 阶段 | 可执行动作 | 输出或下一步 |
 | --- | --- | --- |
-| plan-check | 离线检查 Plan v2，按 errors 路径修正 | 通过后运行 `probe` |
-| probe | 联网按维度和来源抽样，每格最多一次请求，不写 run 或状态 | 处理宽词、坏源和访问问题后，请用户确认实际范围 |
+| check-config --sources | 一次离线检查所有选中来源 | 缺必填项返回 2 和 configure_and_stop，告知用户后结束本轮 |
+| plan-check | 离线检查 Plan v2，按 errors 路径修正 | 通过后按需运行 `probe` |
+| probe | 联网按维度和来源抽样，每格最多一次请求，不写 run 或状态 | 仅需改变约定范围时询问用户 |
 | collect | 读取已确认的 plan 和来源，保存 run_id | `collecting` 时按状态恢复，`collected` 表示冻结完毕 |
 | view | 用 `export --view brief` 粗筛，`shortlist` 精读 | 只读取已冻结的候选 |
 | screen | DSH 提交判断，Python 验证并保存 | `screen_incomplete` 继续补齐，`complete` 表示校验结束 |
@@ -34,7 +35,7 @@ DSH 理解需求、拟定并确认 plan、按维度判断候选、按工作目�
 零分页且有采集失败时返回 2 并保持 `collecting`。预算尚有余量时可用 `resume` 重试，预算用尽时需确认新预算并创建新 run。采集成功但没有发现记录时冻结为空候选。
 `--allow-partial` 为兼容参数。有分页即冻结，需要补采已冻结的范围时另建 run。
 
-`probe --plan` 默认最多 20 次请求、120 秒，命中量超过 1000 标为 `over_broad`。参数可用 `--max-requests`、`--time-budget`、`--max-hits` 调整。会议只测首个已选届次，按 term 建 job 的来源只测首个 term。RSS 只统计条目，sitemap 只检查入口文件，索引里的子 sitemap 未取样。探测命中量和耗时是估计，零命中只代表本次样本；`skipped_budget` 表示未测。
+`probe --plan` 默认最多 20 次请求、120 秒，命中量超过 1000 标为 `over_broad`。参数可用 `--max-requests`、`--time-budget`、`--max-hits` 调整。会议按匹配届次逐个抽样，受探测预算约束，按 term 建 job 的来源只测首个 term。RSS 只统计条目，sitemap 只检查入口文件，索引里的子 sitemap 未取样。探测命中量和耗时是估计，零命中只代表本次样本；`skipped_budget` 表示未测。
 
 `scope.budget` 限制采集的总页数、每查询页数与墙钟时间。`max_requests` 和 `manifest.budget.requests` 均以保存的页数近似，实际 HTTP 请求还可能包括重试、详情及富化。运行在分页检查点判断是否继续，已经发出的请求可能在到时后结束。单查询先到上限时继续其余查询，总页数或时间到限时停止。已有分页仍冻结，`manifest.budget` 记录计数、耗时、`exhausted` 和 `reason`，`status` 返回 `budget_exhausted` 警告和部分覆盖。报告应披露停在哪项预算及受影响的查询。`resume` 延续已保存的范围、页数和已用时间，已冻结产物可直接筛选。
 

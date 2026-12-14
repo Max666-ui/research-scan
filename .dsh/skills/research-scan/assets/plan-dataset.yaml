@@ -23,7 +23,7 @@ scope:
 tracking:
   enabled: false
 assumptions:
-- 这是草案模板，采集前按用户需求修改并确认，不是默认检索主题。
+- 这是草案模板，采集前按用户需求修改，不是默认检索主题。
 - 评测体系指 benchmark 数据集与 OpenML 任务和指标，不含实时 leaderboard。
 - 缺少 HF_TOKEN 时 gated 数据集仅保留元数据；不访问私有数据或下载数据文件。
 - 各来源热度口径不同，不生成跨来源总分。

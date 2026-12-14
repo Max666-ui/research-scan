@@ -14,7 +14,7 @@ from .probe import run_probe
 from .runtime import collect, export, screen
 from .plan import load_plan, validate_plan
 from .registry import STATUSES, load_registry, public_summary, resolve_source_id, validate_registry
-from paper_search.proceedings import edition_selection, edition_years
+from paper_search.proceedings import CATALOGS, edition_selection, edition_years
 from paper_search.jobs import build_jobs
 from .http import SourceError
 from paper_search.storage import Library
@@ -75,6 +75,8 @@ def parser():
     cli.add_argument('--quiet', action='store_true', help='省略 stderr 进度')
     commands = cli.add_subparsers(dest='command', required=True)
     commands.add_parser('capabilities', help='列出已注册能力和真实接入状态，无网络')
+    sub = commands.add_parser('check-config', help='离线一次检查所选来源的必填与可选凭据')
+    sub.add_argument('--sources', nargs='+', required=True)
     sub = commands.add_parser('sources', help='列出来源注册表和凭据配置状态，无网络')
     sub.add_argument('--capability', choices=CAPABILITIES)
     sub.add_argument('--status', choices=sorted(STATUSES))
@@ -117,7 +119,7 @@ def parser():
 
 
 def emit(result, json_mode):
-    if json_mode or result.get('command') in RUN_INSPECTION_COMMANDS | {'probe'}:
+    if json_mode or result.get('command') in RUN_INSPECTION_COMMANDS | {'probe', 'check-config'}:
         print(json.dumps(result, ensure_ascii=False))
         return
     if 'help' in result:
@@ -248,12 +250,41 @@ def check_run_capability(library, run_id, expected_capability):
         raise ValueError(f'运行不属于 {expected_capability}，请调用对应能力脚本')
 
 
-def provider_environment(capability_id):
-    if capability_id == 'web_tracking':
-        return {}
-    if capability_id == 'competition_search':
-        return environment(settings=COMPETITION_SETTINGS)
-    return environment()
+def check_config(registry, names):
+    sources = {}
+    for name in names:
+        source = resolve_source_id(registry, name)
+        if source is None or not source.implemented:
+            raise ValueError(f'来源 {name} 不可用，请用 sources --implemented 查看可用来源')
+        sources[source.id] = source
+    keys = {key for source in sources.values() for key in source.credential_names}
+    env = environment(settings=keys) if keys else {}
+    missing, optional = {}, {}
+    for name, source in sources.items():
+        absent = [key for key in source.credential_names if not env.get(key)]
+        if absent:
+            target = missing if source.credential_required else optional
+            target[name] = absent
+    return {'ok': not missing, 'command': 'check-config', 'env_file': str(Path.cwd() / '.env'),
+            'missing': missing, 'optional_missing': optional,
+            'ready_sources': [name for name in sources if name not in missing],
+            'next_action': 'configure_and_stop' if missing else 'proceed',
+            'errors': [{'code': 'missing_credentials', 'path': name,
+                        'message': f'{name} 缺少 {", ".join(keys)}，请在调用目录 .env 或环境变量配置后重新发起'}
+                       for name, keys in missing.items()]}, env
+
+
+class MissingCredentials(ValueError):
+    def __init__(self, result):
+        self.result = result
+        super().__init__('；'.join(item['message'] for item in result['errors']))
+
+
+def checked_environment(registry, names):
+    result, env = check_config(registry, names)
+    if not result['ok']:
+        raise MissingCredentials(result)
+    return env
 
 
 def collection_plan(plan, registry, omitted):
@@ -271,13 +302,8 @@ def collection_plan(plan, registry, omitted):
         del selected[name]
     if not selected:
         raise UsageError('--omit-source 至少须保留一个来源')
-    env = provider_environment(capability_id)
     names = []
     for name, source in selected.items():
-        if source and source.credential_required:
-            missing = [key for key in source.credential_names if not env.get(key)]
-            if missing:
-                raise ValueError(f'{name} 需要配置 {"/".join(missing)}，或经用户确认后使用 --omit-source {name}')
         # Web jobs identify endpoints; other providers use adapter IDs.
         names.append(source.adapter if source and capability_id != 'web_tracking' else name)
     execution_scope = {**scope, 'sources': names}
@@ -300,12 +326,16 @@ def main(argv=None, *, expected_capability=None):
             emit({'ok': True, 'help': choices[selected].format_help() if selected else cli.format_help()}, json_mode)
             return 0
         args = cli.parse_args(argv)
+        if args.command == 'check-config':
+            result, _ = check_config(load_registry(), args.sources)
+            emit(result, json_mode)
+            return 0 if result['ok'] else 2
         if args.command in {'plan-check', 'probe'}:
             path = args.plan.expanduser()
             result = validate_for_entry(load_plan(path), expected_capability, strict=getattr(args, 'strict', False))
             if args.command == 'probe':
                 if result['ok']:
-                    env = provider_environment(result['capability'])
+                    env = checked_environment(load_registry(), result['plan']['scope']['sources'])
                     result = run_probe(result['plan'], env, max_requests=args.max_requests,
                                        time_budget=args.time_budget, max_hits=args.max_hits)
                     result['plan'] = str(path.resolve())
@@ -349,9 +379,10 @@ def main(argv=None, *, expected_capability=None):
                       'github': bool(env.get('GITHUB_TOKEN')),
                       'huggingface': bool(env.get('HF_TOKEN')),
                       'kaggle_competitions': bool(env.get('KAGGLE_USERNAME') and env.get('KAGGLE_KEY')),
-                      'aicrowd': bool(env.get('AICROWD_TOKEN')),
                   },
-                  'conference_years': edition_years(), 'state_dir': str(root), 'judgment_owner': 'dsh'}, json_mode)
+                  'conference_years': edition_years(),
+                  'conference_dates': {key: [e.start, e.end] for key, e in CATALOGS.items() if e.start},
+                  'state_dir': str(root), 'judgment_owner': 'dsh'}, json_mode)
             return 0
         if args.command == 'status' or args.command in RUN_INSPECTION_COMMANDS:
             library = readonly(root, args.run_id)
@@ -379,6 +410,7 @@ def main(argv=None, *, expected_capability=None):
             capability_id = plan['capability']
             provider = PROVIDERS[capability_id]
             execution_plan = collection_plan(plan, registry, args.omit_source)
+            env = checked_environment(registry, execution_plan['scope']['sources'])
             window, dims, jobs = provider['build_jobs'](execution_plan)
             library = provider['library'](root)
             run_id = library.start(window, dims, jobs, plan=plan, omitted_sources=args.omit_source)
@@ -389,7 +421,14 @@ def main(argv=None, *, expected_capability=None):
             probe = readonly(root)
             try:
                 check_run_capability(probe, args.run_id, expected_capability)
-                capability_id = probe.run(args.run_id)['capability']
+                current = probe.run(args.run_id)
+                capability_id = current['capability']
+                if args.command == 'resume' and current['phase'] == 'collecting':
+                    names = {job['source'] for job in probe.jobs(args.run_id)
+                             if job['status'] in {'pending', 'failed'} or capability_id in {'github_tracking', 'dataset_search'}}
+                    env = checked_environment(load_registry(), sorted(names - {'aicrowd'}))
+                    if 'aicrowd' in names:  # Older saved jobs only.
+                        env.update(environment(settings={'AICROWD_TOKEN'}))
             finally:
                 probe.close()
             library = PROVIDERS[capability_id]['library'](root)
@@ -412,7 +451,6 @@ def main(argv=None, *, expected_capability=None):
                     export(library, run_id)
                     print(f'run_id={run_id}', file=sys.stderr, flush=True)
                     capability_id = run['capability']
-                    env = provider_environment(capability_id)
                     retrieval = PROVIDERS[capability_id]['sources'](env)
                     if capability_id == 'paper_search' and any(job['source'] == 'hf_daily_papers' for job in library.jobs(run_id)):
                         retrieval.bind_hf_daily_snapshot(library, run_id)
@@ -430,6 +468,9 @@ def main(argv=None, *, expected_capability=None):
                 export(library, run_id)
             emit(snapshot(library, run_id, args.command, errors=errors, ok=code == 0), json_mode)
             return code
+    except MissingCredentials as error:
+        emit({**error.result, 'command': args.command}, json_mode)
+        return 2
     except (ValueError, OSError, sqlite3.Error) as error:
         emit({'ok': False, 'command': getattr(args, 'command', None),
               'errors': [{'code': 'invalid_argument' if isinstance(error, UsageError) else 'input_error',

@@ -35,7 +35,9 @@ def build_jobs(plan):
     profile = SearchProfile(scope['arxiv_categories'], scope['domain_words'])
     academic = [source for source in scope['sources'] if source in {'arxiv', 'openalex', 'semantic_scholar'}]
     jobs = query_plan(window, dims, academic, profile)
-    conference_jobs, _ = proceedings_jobs(window, dims, [s for s in scope['sources'] if s in PROCEEDINGS], selected)
+    conference_jobs, omitted = proceedings_jobs(window, dims, [s for s in scope['sources'] if s in PROCEEDINGS], selected)
+    if omitted:
+        raise ValueError("、".join(omitted))
     jobs.extend(conference_jobs)
     if 'openreview' in scope['sources']:
         jobs.extend(openreview_jobs(window, dims, scope.get('openreview_venues', [])))

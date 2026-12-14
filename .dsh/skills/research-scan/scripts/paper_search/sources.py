@@ -259,8 +259,6 @@ class Sources:
         return self.filter_domain(records, job, cursor if rows else None, meta.get('count'))
 
     def semantic(self, job, window):
-        if not self.s2_key and not job.get("probe"):
-            raise SourceError("Semantic Scholar 需要配置 S2_API_KEY")
         params = {
             "query": job["query"], "fields": self.SEMANTIC_FIELDS,
             "publicationDateOrYear": f"{window.start}:{window.end}",

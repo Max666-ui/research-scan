@@ -1,15 +1,6 @@
 # 竞赛检索
 
-`competition_search` 已接入 Kaggle Competitions 和 AIcrowd，支持一次性检索。按需求修改[竞赛计划模板](../../assets/plan-competition.yaml)，确认赛题维度、来源和范围后采集。
-
-| 来源 | 凭据 |
-| --- | --- |
-| `kaggle_competitions` | `KAGGLE_USERNAME` 与 `KAGGLE_KEY`，Basic Auth |
-| `aicrowd` | `AICROWD_TOKEN`，Token 认证 |
-
-凭据从调用目录 `.env` 或环境变量读取，仅作为请求 header 发送。用 `sources --capability competition_search` 查看配置状态。选中 `evalai` 会返回 `source_not_implemented`，其列表接口仍待验证。[来源表](../20-sources.md)
-
-验收使用模拟 HTTP，带凭据的线上验证仍待完成。AIcrowd 公开 Swagger 将 `GET /challenges/` 的成功响应描述为 `Challenge` 对象。适配器要求响应为列表或包含列表的对象，结构不兼容时记录来源失败。[AIcrowd Swagger](https://api.aicrowd.com/swagger.json)
+`competition_search` 用 [Kaggle 计划](../../assets/plan-competition.yaml) 检索公开赛题。先运行 `check-config --sources kaggle_competitions`，缺少 `KAGGLE_USERNAME` 或 `KAGGLE_KEY` 时一次告知并结束本轮。使用 Legacy 凭据进行 Basic Auth，带凭据的线上验证仍待完成。
 
 ## 范围与冻结
 

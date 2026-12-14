@@ -27,4 +27,8 @@ def environment(base=None, path=None, *, settings=SETTINGS):
                 values[name.strip()] = parts[0]
     overrides = os.environ if base is None else base
     values.update({name: value for name, value in overrides.items() if name in settings})
-    return values
+    placeholders = {"替换成你自己的令牌", "替换成你自己的密钥", "你的Kaggle用户名", "你的Legacy_API_Key",
+                    "your_openalex_api_key", "your_semantic_scholar_api_key", "your_github_token",
+                    "your_hugging_face_read_token", "your_kaggle_username", "your_legacy_kaggle_key"}
+    return {key: value.strip() for key, value in values.items()
+            if value.strip() and value.strip() not in placeholders}

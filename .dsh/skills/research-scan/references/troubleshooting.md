@@ -4,7 +4,7 @@
 | --- | --- |
 | 找不到命令 | 使用 Skill 内 scripts/<能力>/run.py 的绝对路径；解释器需 Python 3.11+ 和 PyYAML；保持 cwd 为用户资料目录 |
 | 缺 DeepSeek key | Python 不需要模型 key；若看到此错误，正在调用旧安装。检查命令位置和 --help |
-| 缺 OpenAlex/S2 key | 在调用工作目录 .env 或环境变量配置索引 key；或者先与用户确认移除该来源。不要读取/输出 key 内容 |
+| 缺 OpenAlex key | 列出缺项和 .env 路径后结束本轮，提供 Semantic Scholar 匿名检索选项。不要读取或输出 key 内容 |
 | OpenReview 401/403/429 | 检查公开访问、权限和限流状态，记录来源缺口。用 status 区分已冻结和零分页失败，再决定重试方式 |
 | OpenReview 命中评审或 count 非整数 | 评审、回复、决定按 invitation 和 venue 过滤。缺有效整数 count 或 notes 数组时报来源失败，查看 manifest 的查询问题 |
 | HF Daily Papers 响应或日期异常 | 非数组时报来源失败。缺有效 paper.id 或题名的条目跳过并记录 note。缺日期的保留条目进 review，社区精选不代表日期窗的完整检索 |
@@ -12,7 +12,7 @@
 | plan-check 报错 | 根据 errors[].path 修正字段；warnings 不阻断，--strict 时会阻断 |
 | `budget_exhausted` | 查看 `manifest.budget.reason` 和失败的查询。已冻结的候选可以筛选，零分页或补采时确认预算并使用新 run，报告披露缺口 |
 | 使用 `--omit-source` | 在报告「缺口」列出 `manifest.omitted_sources` 的每个来源 ID，并说明影响 |
-| not_implemented | GitHub watch 与状态化追踪未接入。竞赛计划须设置 `tracking.enabled: false`。选择 EvalAI 会返回 `source_not_implemented` |
+| not_implemented | GitHub watch 与状态化追踪未接入。竞赛计划须设置 `tracking.enabled: false`。选择 EvalAI 会返回 `source_unavailable` |
 | GitHub 403/429 配额 | 短等待最多 60 秒、一次重试；长等待明确失败。检查 run 状态和 GITHUB_TOKEN。已冻结时披露缺口并按需另建 run |
 | 缺 GITHUB_TOKEN | 允许搜索，warning 提示降级为元数据榜单；在调用目录 .env 或环境变量配置，不输出凭据内容 |
 | README 缺失/失败 | 404、空、超大、配额或单仓库错误仅记 note，readme_available=false；报告写明判断仅基于已有元数据 |
@@ -22,10 +22,8 @@
 | PwC 302 / zenodo | PwC 数据集 API 已重定向到 HF Papers，不当数据集来源；改用已确认的 HF/Kaggle/OpenML。Zenodo 本次不做 |
 | HF gated / 缺 HF_TOKEN | 公开元数据可检索；无 token 不获取 gated README，写 readme_available:false；不得伪造正文或输出凭据 |
 | Kaggle Datasets 401/403 | 公开数据集接口无需认证。记录该来源失败，仍可冻结其他来源的已有分页 |
-| 缺竞赛凭据 | 采集返回退出码 2，且不创建 run。按已选来源在调用目录 `.env` 或环境变量配置 `KAGGLE_USERNAME` 和 `KAGGLE_KEY`，或 `AICROWD_TOKEN` |
+| 缺竞赛凭据 | 采集返回退出码 2，且不创建 run。按已选来源在调用目录 `.env` 或环境变量配置 `KAGGLE_USERNAME` 和 `KAGGLE_KEY` |
 | Kaggle Competitions 401/403 | 检查 `KAGGLE_USERNAME` 与 `KAGGLE_KEY` 是否配对及账号权限。其他来源有可用分页时仍可冻结，报告写明竞赛覆盖缺口 |
-| AIcrowd 401/403 | 检查 `AICROWD_TOKEN` 是否有效及具备访问权限。根据 run 状态决定恢复或另建 run，记录来源失败 |
-| AIcrowd 响应结构错误 | 检查 manifest 中的来源问题并披露缺口。适配器要求数组或含数组的响应，公开 Swagger 将列表入口的成功响应描述为 `Challenge` 对象。[AIcrowd Swagger](https://api.aicrowd.com/swagger.json) |
 | 竞赛缺截止日期 | 在 `review.jsonl` 查 `deadline_unknown`。通过其他检查的候选保留，报告将日期和状态标为未知 |
 | 竞赛已结束而未保留 | 在 manifest 查 `ended_filtered`。如需纳入已结束比赛，确认 `include_ended: true` 和所需截止日期范围后另建 run |
 | 来源 412 / API error | 名称过滤或请求被拒绝。根据 job issue 定位缺口，查看是否有已冻结分页 |
@@ -52,6 +50,7 @@
 | verdict | 处理 |
 | --- | --- |
 | `over_broad` | 缩窄检索词或时间窗，再探测 |
+| `access_denied` | 检查权限或认证，给出修复方法后结束本轮 |
 | `dead` | 检查访问配置，确认后省略该来源或换源 |
 | `rate_limited` | 稍后再探测 |
 | `unreachable` | 检查工作环境的网络和来源可达性 |

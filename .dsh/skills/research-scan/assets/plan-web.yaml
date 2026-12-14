@@ -12,8 +12,8 @@ dimensions:
   criterion: 描述 agent 运行循环、上下文管理、沙箱或工具接入的工程实现；纯产品发布不算。
   terms: [agent harness, context engineering, sandbox, tool orchestration]
 scope:
-  sources: [openai_news, anthropic_sitemap, deepmind_blog, google_research_blog,
-            msr_blog, qwen_blog, bytedance_seed, meituan_tech]
+  sources: [anthropic_sitemap, deepmind_blog, google_research_blog,
+            qwen_blog, bytedance_seed, meituan_tech]
   timezone: Asia/Shanghai
   max_items_per_source: 20
   # budget:

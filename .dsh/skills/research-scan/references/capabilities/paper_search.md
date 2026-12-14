@@ -5,9 +5,9 @@
 ## 来源差异
 
 - arXiv 用公开 Atom API；保持 3 秒请求间隔，窗口过大可能拆分。日期按 plan 时区换算，版本号归并。分类和领域词按计划执行。
-- OpenAlex、Semantic Scholar 按索引查询；选中时分别需要 `OPENALEX_API_KEY`、`S2_API_KEY`。分页和游标可恢复。
+- OpenAlex 需要 `OPENALEX_API_KEY`。[Semantic Scholar](https://webflow.semanticscholar.org/product/api) 批量接口可匿名检索，未配 `S2_API_KEY` 时共享限额。分页和游标可恢复。
 - 已接入 CVPR、ICCV、ECCV、AAAI、NeurIPS、ACL、ICML、IJCAI 的部分目录。用 capabilities 查 `conference_years`；目录记录不保证实时可访问。
-- 会议以届次为范围，多数先按题名预筛，可能漏掉词只在摘要里的论文。ACL/AAAI 可利用目录摘要；待核验书目或精确日期见 review。
+- 会议和其他来源共用 from/to，按主会日期相交选届，多数先按题名预筛，可能漏掉词只在摘要里的论文。ACL/AAAI 可利用目录摘要；待核验书目或精确日期见 review。
 - DOI/arXiv ID 等相同则在同一 run 归并，各 origin 保留。题名相似与历史重复交给 DSH 判断。状态化追踪未接入。
 
 ## OpenReview
@@ -26,7 +26,7 @@
 - 使用规范化 arXiv ID 与 arXiv 结果归并，保留各 origin。报告可展示 `upvotes`，标明它是快照中的社区票数。
 - 用论文原始摘要或 arXiv 核实正式引文。社区热度仅作发现线索。
 
-CVF Open Access、ECVA、PMLR、ACL Anthology 与 NeurIPS Proceedings 分别通过已有的 cvpr/iccv、eccv、icml、acl、neurips 届次适配器读取。用会议 ID 加 `editions` 选择已接入届次。
+CVF Open Access、ECVA、PMLR、ACL Anthology 与 NeurIPS Proceedings 分别通过已有的 cvpr/iccv、eccv、icml、acl、neurips 届次适配器读取。例如 `sources: [cvpr, arxiv]` 查询 2026 年 6 月即可同时查 CVPR 2026 与当月预印本。可选 `editions` 用于进一步限届。主会起止日期由 date 和 conference_end 标明，不能当作论文发表日。仅有年份的目录在窗口覆盖全年时纳入，否则进入 review。
 
 ## 证据与报告
 

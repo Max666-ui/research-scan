@@ -1,12 +1,13 @@
 """Capability contracts. Availability here always describes executable Python adapters."""
 from dataclasses import asdict, dataclass
 
+from paper_search.proceedings import PROCEEDINGS
 from .registry import load_registry, sources_for
 
 
 WEB_ADAPTERS = {'rss': 'rss', 'atom': 'rss', 'sitemap': 'sitemap'}
 ADAPTERS = {'arxiv', 'openalex', 'semantic_scholar', 'huggingface', 'kaggle', 'openml', 'github',
-            'openreview', 'hf_daily_papers', 'kaggle_competitions', 'aicrowd', *WEB_ADAPTERS.values()}
+            'openreview', 'hf_daily_papers', 'kaggle_competitions', *PROCEEDINGS, *WEB_ADAPTERS.values()}
 
 
 @dataclass(frozen=True)
@@ -30,7 +31,7 @@ class CapabilitySpec:
     def source_ids(self, registry=None):
         if self._sources:
             return self._sources
-        return tuple(source.id for source in sources_for(load_registry() if registry is None else registry, self.id))
+        return tuple(source.id for source in sources_for(load_registry() if registry is None else registry, self.id) if source.implemented)
 
     def public(self, registry=None):
         value = asdict(self)
@@ -42,7 +43,7 @@ class CapabilitySpec:
 CAPABILITIES = {spec.id: spec for spec in (
     CapabilitySpec('paper_search', '论文检索', True, 'one_shot', ('paper',),
                    ('arxiv', 'openalex', 'semantic_scholar', 'openreview', 'hf_daily_papers',
-                    'cvpr', 'iccv', 'eccv', 'aaai', 'neurips', 'acl', 'icml', 'ijcai'),
+                    *PROCEEDINGS),
                    ('editions', 'from', 'to', 'arxiv_categories', 'domain_words', 'openreview_venues', 'hf_daily_limit'),
                    ('title', 'abstract'), 'references/capabilities/paper_search.md',
                    optional_credentials=('OPENALEX_API_KEY', 'S2_API_KEY')),
@@ -63,7 +64,7 @@ CAPABILITIES = {spec.id: spec for spec in (
                    ('report', 'article', 'announcement'), (), ('from', 'to', 'languages', 'max_items_per_source'),
                    ('title', 'abstract', 'content_excerpt'), 'references/capabilities/web_tracking.md'),
     CapabilitySpec('competition_search', '竞赛检索', True, 'one_shot', ('competition',),
-                   ('kaggle_competitions', 'aicrowd'),
+                   ('kaggle_competitions',),
                    ('from', 'to', 'include_ended', 'max_results_per_source'),
                    ('title', 'abstract'), 'references/capabilities/competition_search.md'),
 )}

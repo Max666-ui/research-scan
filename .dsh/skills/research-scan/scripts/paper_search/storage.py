@@ -75,13 +75,16 @@ class Library(SharedLibrary):
             window = Window(**run['window'])
             aliases, nodes, review = {}, {}, []
             hits = outside = 0
-            editions = {j['id']: j.get('edition') for j in self.jobs(run_id) if j.get('by_year')}
+            editions = {j['id']: j for j in self.jobs(run_id) if j.get('by_year')}
             for row in self.db.execute('SELECT job_id,payload FROM records WHERE run_id=? ORDER BY rowid', (run_id,)):
                 hits += 1
                 node = json.loads(row['payload'])
                 state = window.contains(node['date'])
                 if node.get('date_basis') == 'conference:edition_year':
-                    state = editions.get(row['job_id']) == node['venue'] and node.get('edition_year') is not None
+                    job = editions.get(row['job_id'], {})
+                    state = job.get('edition') == node['venue'] and node.get('edition_year') is not None
+                    if state and job.get('date_uncertain'):
+                        state = None
                 if node.get('date_basis') == 'conference:main_conference_period' and node.get('conference_end'):
                     state = node['date'] <= window.end and node['conference_end'] >= window.start
                 reason = None

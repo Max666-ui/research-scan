@@ -2,12 +2,18 @@
 
 **把一个研究问题，变成有来源、有原文证据、能继续复核的中文调研报告。**
 
+> **第一次用？可以不申请任何 Token。** 先用 arXiv、OpenReview、会议论文、公开数据集、GitHub 基础搜索或技术博客。[直接安装](#快速上手)
+>
+> 指定 **OpenAlex** 需 `OPENALEX_API_KEY`，**Kaggle 比赛**需 `KAGGLE_USERNAME` 和 `KAGGLE_KEY`。Semantic Scholar 可匿名检索，申请可选密钥可能需要等待审批。[申请与配置](#开始前准备)
+>
+> 助手首轮会一次列出本次缺少的必填项和本地配置路径，随后结束回复。配置好后发「继续」，也可以说「只查免 Token 来源」。**不要把密钥发到聊天里。**
+
 research-scan 是供 DSH（DeepSeek harness，本地 AI 助手运行环境）使用的研究检索 Skill。你描述研究方向，助手拟定计划、收集一手资料，再按你的标准筛选、去重和写报告。Python 脚本负责采集、保存进度与检查引文，语义判断和报告由助手完成。
 
 适合论文调研、数据集与 benchmark 盘点、开源项目选型、工程博客扫描和挑战赛发现。
 
 ```text
-提出需求 → 确认检索范围 → 探测来源 → 采集资料
+提出需求 → 离线检查配置 → 按需探测 → 采集资料
         → 筛选与原文校验 → 中文报告 + 可复核的本地文件
 ```
 
@@ -19,11 +25,11 @@ research-scan 是供 DSH（DeepSeek harness，本地 AI 助手运行环境）使
 | 数据集、benchmark | `dataset_search` | Hugging Face Datasets、Kaggle Datasets，兼容 OpenML |
 | 公开开源项目 | `github_tracking discover` | GitHub 搜索，支持 stars、活跃时间筛选，以及 README、release 富化 |
 | 技术报告、工程博客、官网发布 | `web_tracking` | OpenAI、Anthropic、DeepMind、Google Research、Microsoft Research、Qwen、ByteDance Seed、美团技术团队 |
-| 公开挑战赛 | `competition_search` | Kaggle Competitions、AIcrowd |
+| 公开挑战赛 | `competition_search` | Kaggle Competitions |
 
-共 **5 个能力、19 个已实现的注册来源**。会议目录通过会议 ID 和届次选择，可用年份由 `capabilities` 命令返回。
+共 **5 个能力、26 个可选来源**，包含 8 个会议目录。OpenAI News 和 Microsoft Research 的最近一次连接未成功，默认示例暂不使用这两项。可用年份由 `capabilities` 返回。
 
-- **先确认范围**。把主题拆成技术维度，明确来源、时间窗和入选标准。
+- **明确范围**。把主题拆成技术维度，明确来源、时间窗和入选标准。
 - **保留证据**。候选和原文冻结到本地，筛选引文可以定位到具体字段与来源。
 - **保存进度**。采集中断可以恢复，部分来源失败时可继续处理已保存的资料。
 - **控制成本**。探测宽词与坏源，限制分页和时长，在报告披露覆盖缺口。
@@ -38,14 +44,13 @@ research-scan 是供 DSH（DeepSeek harness，本地 AI 助手运行环境）使
 | --- | --- | --- | --- |
 | arXiv、OpenReview、HF Daily Papers、会议目录、网页来源 | 无 | 可直接使用，仍受来源访问限制 | — |
 | OpenAlex | `OPENALEX_API_KEY` | 本 Skill 采集时必需 | 注册后在个人设置复制 API key。[官方说明](https://help.openalex.org/api/authentication/) |
-| Semantic Scholar | `S2_API_KEY` | 本 Skill 采集时必需 | 在 API 页面申请，获批后使用。[申请入口](https://www.semanticscholar.org/product/api) |
+| Semantic Scholar | `S2_API_KEY` | 可选，匿名查询共享额度 | 在 API 页面申请，获批后使用。[申请入口](https://www.semanticscholar.org/product/api) |
 | GitHub | `GITHUB_TOKEN` | 可选，建议配置 | 在 GitHub 设置创建个人访问令牌，仅授予读取公开资料所需的权限。[官方说明](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) |
 | Hugging Face Datasets | `HF_TOKEN` | 可选 | 创建读取权限的 User Access Token，受限数据集还需账号已有访问权。[官方说明](https://huggingface.co/docs/hub/security-tokens) |
 | Kaggle Datasets、OpenML | 无 | 公开元数据可直接检索 | — |
 | Kaggle Competitions | `KAGGLE_USERNAME` 与 `KAGGLE_KEY` | 两个都必需 | 在 Kaggle 账户设置生成 Legacy API credentials，取 username 与 key。[认证说明](https://github.com/Kaggle/kaggle-cli/blob/main/skills/references/auth.md) |
-| AIcrowd | `AICROWD_TOKEN` | 必需 | 在个人资料页获取 API Key，填入本 Skill 的 `AICROWD_TOKEN`。[官方说明](https://docs.aicrowd.com/aicrowd-cli/usage/login/) |
 
-GitHub 未配置 Token 时使用公开搜索元数据，并跳过 README 和 release 富化。Kaggle 竞赛适配器使用 username/key 的 Basic Auth。AIcrowd 官方 CLI 的变量名为 `AICROWD_API_KEY`，本 Skill 读取 `AICROWD_TOKEN`。
+GitHub 未配置 Token 时使用公开搜索元数据，并跳过 README 和 release 富化。Kaggle 竞赛适配器使用 username/key 的 Basic Auth。
 
 ## 快速上手
 
@@ -69,9 +74,9 @@ Windows 可用 py -3 -m venv .venv 创建环境，在 PowerShell 运行 `.venv\S
 
 本仓库自身已包含项目级 Skill，可以直接在仓库目录体验。
 
-### 3. 配置所选来源的凭据
+### 3. 只配置本次需要的凭据（免 Token 可跳过）
 
-在**执行检索命令的工作目录**创建 `.env`。只填写本次要用的变量，可以从仓库根目录的 `.env.example` 复制。
+只做公开搜索可直接跳到第 4 步。在**执行检索命令的工作目录**创建 `.env`。只填写本次要用的变量，可以从仓库根目录的 `.env.example` 复制。
 
 ```dotenv
 # 例如，要获取 GitHub README 和 release
@@ -92,15 +97,39 @@ KAGGLE_KEY=你的Legacy_API_Key
 在仓库根目录执行以下命令，只检查本地配置和能力列表。
 
 ```bash
+python .dsh/skills/research-scan/scripts/run.py --json check-config --sources arxiv cvpr
 python .dsh/skills/research-scan/scripts/run.py --json capabilities
 python .dsh/skills/research-scan/scripts/run.py --json sources --implemented
 ```
 
-看到 "ok": true 表示命令成功。`sources` 同时返回凭据配置状态，只显示是否已配置。
+把 `arxiv cvpr` 换成想查的来源，例如 `openalex semantic_scholar`。若 `missing` 有内容，按 `env_file` 给出的位置填好变量后重跑。`optional_missing` 不影响基础搜索。检查只确认变量是否填写，权限和额度要联网才能验证。`sources` 同时返回凭据配置状态，只显示是否已配置。
 
 ### 5. 对助手描述你的需求
 
 例如把这段话发给 DSH。
+
+> 使用 research-scan，调研最近三个月 agent 长期记忆相关论文。只用免 Token 的来源。最终按技术路线整理中文报告，附原文证据、来源链接和覆盖缺口。
+
+也可以寻找高收藏、最近活跃的开源项目，或盘点某个方向的数据集和挑战赛。跨能力的任务会拆成多个计划，共用一次配置检查。
+
+### 会议和其他论文一起查
+
+> 用 research-scan 在 CVPR 和 arXiv 查 2026 年 6 月有关视觉智能体记忆的论文，合并同一工作的预印本与会议版。
+
+只需一个计划。在论文模板中用以下范围替换 `scope`。如果只查 CVPR 2026，保留 `[cvpr]` 并把日期设为 2026 年全年。
+
+```yaml
+scope:
+  sources: [cvpr, arxiv]
+  from: '2026-06-01'
+  to: '2026-06-30'
+  timezone: Asia/Shanghai
+```
+
+会议按主会日期与窗口是否重叠选届，arXiv 按论文日期筛选。只有年份且无法确认在窗口内的条目进入待核验。旧计划可继续用 `editions` 限定届次。
+
+### 完整扫描示例
+
 ```text
 请用 research-scan 技能，帮我做一次「多角色智能体 Agent Loop（音视频侧）」的完整资料扫描。
 
@@ -111,7 +140,7 @@ python .dsh/skills/research-scan/scripts/run.py --json sources --implemented
 2）web_tracking：OpenAI、Anthropic、Google DeepMind、Google Research、Microsoft Research、Qwen、ByteDance Seed、美团技术团队；
 3）github_tracking discover：stars ≥ 1000，近 180 天有 push；
 4）dataset_search：Hugging Face + Kaggle，dataset/benchmark；
-5）competition_search：Kaggle + AIcrowd，进行中和已结束都看。
+5）competition_search：Kaggle Competitions，进行中和已结束都看。
 
 建议维度（你可以调整，但先给我确认）：
 - loop_architecture：多角色协作、规划-执行-评审、反思循环、工具调用循环；单轮提示或单模型能力提升不算。
@@ -120,7 +149,7 @@ python .dsh/skills/research-scan/scripts/run.py --json sources --implemented
 - evaluation：agent 评测、长视频/音视频交互评测、工具调用评测；只报静态准确率不算。
 - engineering：agent harness、沙箱、编排运行时、工程实现；纯产品公告不算。
 
-每个维度给 3–5 个英文检索词，criterion 写清「纳入、排除、证据依据」。先 plan-check，再 probe；probe 出现 over_broad 或 dead，先改草稿，不要直接 collect。
+每个维度给 3–5 个英文检索词，criterion 写清「纳入、排除、证据依据」。先离线检查各来源配置，缺必填项时一次说明并结束回复。计划通过 plan-check 后，按需 probe；访问失败和零命中分别披露。
 
 执行要求：
 - 先检查我当前工作目录里已有的笔记、书目、旧报告，用于 duplicate_of；
@@ -179,7 +208,7 @@ python .dsh/skills/research-scan/scripts/run.py --json resume RUN_ID
 - **采到空结果或部分结果**。区分零召回、未知日期、来源失败和预算到限，报告会披露相应缺口。
 - **预算是什么意思**。默认总计 200 页、每查询 3 页、900 秒，可在 `scope.budget` 调整。请求预算以保存页数近似，详情和重试会增加实际请求。
 - **来源和范围**。GitHub watch、EvalAI、LMArena 及路线图中的网页扩展尚未接入。HF Daily Papers 是社区精选，会议目录只覆盖已接入届次。
-- **竞赛接口**。Kaggle 与 AIcrowd 使用模拟 HTTP 验收，带凭据的线上兼容性仍待验证。竞赛仅采集元数据、描述和链接。
+- **竞赛接口**。Kaggle 使用模拟 HTTP 验收，带凭据的线上兼容性仍待验证。竞赛仅采集元数据、描述和链接。
 - **使用其他助手**。可加载 `SKILL.md` 并运行脚本的助手可以参考接入，当前说明以 DSH 工作流为准。
 
 ## 文档与贡献

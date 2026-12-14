@@ -1,7 +1,7 @@
 # Plan v2
 
 模板见[论文](../assets/plan-paper.yaml)、[数据集](../assets/plan-dataset.yaml)、[GitHub](../assets/plan-github.yaml)。
-模板按用户实际需求修改与确认。另有[网页计划模板](../assets/plan-web.yaml)和[竞赛计划模板](../assets/plan-competition.yaml)。
+模板按用户实际需求修改，范围不明确时再确认。另有[网页计划模板](../assets/plan-web.yaml)和[竞赛计划模板](../assets/plan-competition.yaml)。
 
 ## 通用字段
 
@@ -34,17 +34,17 @@
 
 ## 来源与论文范围
 
-- 来源 ID 来自[注册表](20-sources.md)，须匹配 capability。论文会议 ID 例外，用 capabilities 的 conference_years。旧 ID `huggingface`、`kaggle`、`github` 仍可作为别名，不能和同来源的新 ID 同时选。
+- 来源 ID 来自[注册表](20-sources.md)，须匹配 capability。会议同样用注册表 ID，年份见 capabilities 的 conference_years。旧 ID `huggingface`、`kaggle`、`github` 仍可作为别名，不能和同来源的新 ID 同时选。
 - `implemented: false` 的来源返回 `source_not_implemented`，错误定位到 `scope.sources[i]`；不创建 run。OpenML 标为 legacy，默认不加入新计划。
-- paper_search 支持 arxiv/openalex/semantic_scholar/openreview/hf_daily_papers 与 cvpr/iccv/eccv/aaai/neurips/acl/icml/ijcai。只有会议目录 ID 须指定 editions（如 cvpr2025）。五个外部来源须提供含首尾的 YYYY-MM-DD from/to。arxiv_categories、domain_words 默认 []，无隐含领域限制。
+- paper_search 支持 arxiv/openalex/semantic_scholar/openreview/hf_daily_papers 与 cvpr/iccv/eccv/aaai/neurips/acl/icml/ijcai。统一用含首尾的 YYYY-MM-DD from/to。会议目录按主会日期重叠选届，只有年份且窗口未覆盖全年时列入待核验。可选 editions 如 [cvpr2025] 限定范围，须与日期相交。纯会议且每项均显式指定届次时可省略日期。arxiv_categories、domain_words 默认 []，无隐含领域限制。
 - `openreview_venues` 最多 10 个前缀，每个 1–41 字符，以英文字母开头，允许英文字母、数字、空格、下划线与连字符。按 venue 或 venueid 不区分大小写匹配，空列表表示不限制。示例 `[ICLR, NeurIPS, COLM, TMLR]`。
 - `hf_daily_limit` 为 1–200 的整数，默认 50，限制每维度的候选数。上游每次最多请求 100 条，增加此值不会增加上游请求。
 - tracking.enabled 对论文、数据集、GitHub discover、网页和竞赛的可执行 plan 须为 false。启用追踪需稳定 state_key（英文、数字、下划线、短横线，1–100 字符）。since 可为 last_success 或 ISO 日期/时间；max_items_per_run 为 1–10000 的整数。
-- 错误示例。选 cvpr 却无对应 editions；paper_search 配 materials:[dataset]；terms:[memory, Memory]；tracking.enabled:"true"；`openreview_venues: [ICLR/2026]`；`hf_daily_limit: 0` 或 `201`。
+- 错误示例。选 cvpr 却未给日期或届次；paper_search 配 materials:[dataset]；terms:[memory, Memory]；tracking.enabled:"true"；`openreview_venues: [ICLR/2026]`；`hf_daily_limit: 0` 或 `201`。
 
 ## Dataset scope
 
-[数据集示例](../assets/plan-dataset.yaml) 与 [benchmark-only 示例](../assets/plan-dataset-benchmark.yaml) 已接入；从用户需求生成主题再确认，不默认为示例方向。
+[数据集示例](../assets/plan-dataset.yaml) 与 [benchmark-only 示例](../assets/plan-dataset-benchmark.yaml) 已接入；从用户需求生成主题，不默认为示例方向。
 
 | 字段 | 规则 |
 | --- | --- |
@@ -103,7 +103,7 @@ watch 必须 `[project_update]`、非空 repos（owner/repo）、非空 events�
 | 字段 | 规则 |
 | --- | --- |
 | `materials` | `[competition]`，省略时使用该默认值 |
-| `scope.sources` | 显式非空，选择 `kaggle_competitions`、`aicrowd`；选择 `evalai` 返回 `source_not_implemented` |
+| `scope.sources` | 显式非空，使用 `[kaggle_competitions]` |
 | `scope.timezone` | 默认 `Asia/Shanghai`，用于确定运行日期 |
 | `scope.from/to` | 可选；同时填写有效的 YYYY-MM-DD 且 from≤to 时，按截止日期取含首尾窗口。省略两者时无固定日期窗口 |
 | `scope.include_ended` | 布尔，默认 `false`，排除已知截止日期早于运行日期的比赛 |

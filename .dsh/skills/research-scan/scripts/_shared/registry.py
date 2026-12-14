@@ -150,10 +150,6 @@ def validate_registry(registry: dict) -> list[dict]:
             issue(f'{path}.capability', '必须是已注册的 capability')
         materials = row.get('materials')
         allowed_materials = set(spec.materials) if spec else set()
-        # The curated Apple feed lists papers as well as reports. This is catalog
-        # metadata for that feed only; web plans still use the web capability's materials.
-        if capability_id == 'web_tracking' and row.get('id') == 'apple_ml':
-            allowed_materials.add('paper')
         if not text_list(materials, required=True) or (spec and set(materials).difference(allowed_materials)):
             issue(f'{path}.materials', '必须是此 capability 的非空材料列表')
         for key in ('roles', 'fields', 'evidence_fields'):
@@ -241,7 +237,7 @@ def public_summary(registry: dict) -> dict:
         return result
     sources = [Source.from_row(row) for row in registry['sources']]
     public_fields = ('id', 'label', 'capability', 'access', 'auth', 'status',
-                     'implemented', 'legacy', 'priority', 'credential', 'endpoint')
+                     'implemented', 'legacy', 'priority', 'credential', 'credential_required', 'endpoint')
     credential_rows = registry['credentials']
     env = environment(settings={row['name'] for row in credential_rows})
     return {**result, 'ok': True,

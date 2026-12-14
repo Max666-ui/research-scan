@@ -12,7 +12,7 @@ dimensions:
   criterion: 赛题提供工具调用、沙箱或长程任务环境；纯模型打分不算。
   terms: [tool use competition, agent sandbox challenge, long-horizon task]
 scope:
-  sources: [kaggle_competitions, aicrowd]
+  sources: [kaggle_competitions]
   timezone: Asia/Shanghai
   include_ended: false
   max_results_per_source: 20
@@ -25,4 +25,4 @@ tracking:
 assumptions:
 - 只采集公开赛题的元数据与规则链接，不下载数据文件，不提交。
 - 截止日期缺失时保留并标注，不猜测状态。
-- AIcrowd 需要 AICROWD_TOKEN；Kaggle 需要 KAGGLE_USERNAME/KAGGLE_KEY。
+- Kaggle 需要 KAGGLE_USERNAME/KAGGLE_KEY。

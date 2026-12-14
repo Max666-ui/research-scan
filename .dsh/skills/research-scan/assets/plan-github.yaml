@@ -27,6 +27,6 @@ scope:
 tracking:
   enabled: false
 assumptions:
-- 这是草案模板，执行前须按实际需求修改并由用户确认。
+- 这是草案模板，按实际需求替换示例范围和检索词。
 - 高收藏 + 近期活跃不代表质量或增长最快；stars 是 snapshot_at 时刻的快照。
 - 未配置 GITHUB_TOKEN 时仅使用搜索元数据，跳过 README 和 release 富化。

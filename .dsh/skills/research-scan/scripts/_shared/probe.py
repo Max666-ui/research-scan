@@ -5,7 +5,6 @@ from math import ceil
 import time
 from urllib.error import HTTPError
 
-from paper_search.proceedings import PROCEEDINGS
 from .http import ProbeTimeBudgetExceeded, SourceError
 from .registry import load_registry, resolve_source_id
 
@@ -16,6 +15,7 @@ HIT_CAP = {'paper_search': 1000, 'github_tracking': 1000}
 DIAGNOSTICS = {
     'ok': ('proceed', None),
     'over_broad': ('narrow_terms_or_window', 'over_broad'),
+    'access_denied': ('check_access', 'access_denied'),
     'dead': ('omit_source', 'source_dead'),
     'rate_limited': ('retry_later', 'rate_limited'),
     'unreachable': ('retry_later', 'source_unreachable'),
@@ -32,14 +32,12 @@ def _sample_jobs(plan, build_jobs):
         if source is not None and source.implemented:
             adapter_id = source.id if capability == 'web_tracking' else source.adapter
             source_ids[adapter_id] = source.id
-        elif capability == 'paper_search' and name in PROCEEDINGS:
-            source_ids[name] = name
     _, _, jobs = build_jobs({**plan, 'scope': {**scope, 'sources': list(source_ids)}})
     seen = set()
     for job in jobs:
         source_id = source_ids.get(job['source'])
         # Conference catalog jobs have a distinct name for each edition.
-        key = (None if 'edition' in job else job['name'], source_id)
+        key = (job['name'], source_id)
         if source_id is not None and key not in seen:
             seen.add(key)
             yield job, source_id
@@ -78,6 +76,8 @@ def _failure(error):
         return None, 'unreachable'
     if status in {429, 503}:
         return status, 'rate_limited'
+    if status in {401, 403}:
+        return status, 'access_denied'
     if 400 <= status < 500:
         return status, 'dead'
     return status, 'unreachable'
@@ -116,7 +116,8 @@ def run_probe(plan, env, *, max_requests, time_budget, max_hits, providers=None)
                 pages = _pages_needed(sample_hits, job, capability)
                 hits = sample_hits
                 status, reachable = 200, True
-                verdict = 'over_broad' if hits > max_hits else 'ok'
+                # A fixed proceedings index cannot be narrowed by changing the terms.
+                verdict = 'over_broad' if hits > max_hits and 'edition' not in job else 'ok'
             except ProbeTimeBudgetExceeded:
                 requests_used -= 1
                 stopped = True

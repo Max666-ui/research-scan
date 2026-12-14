@@ -2,7 +2,7 @@
 
 ## 已完成的论文范围
 
-- OpenReview 和 HF Daily Papers 可在 `paper_search` 中按需启用。CVF、ECVA、PMLR、ACL Anthology、NeurIPS Proceedings 的已接入年份通过会议 ID 与 `editions` 选择。[论文能力](capabilities/paper_search.md)
+- OpenReview 和 HF Daily Papers 可在 `paper_search` 中按需启用。CVF、ECVA、PMLR、ACL Anthology、NeurIPS Proceedings 的已接入年份通过会议 ID 与 `from/to` 选择。[论文能力](capabilities/paper_search.md)
 
 ## 后续
 

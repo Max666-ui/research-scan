@@ -85,8 +85,9 @@ class Library:
                    'profile': {key: plan['scope'].get(key, []) for key in ('arxiv_categories', 'domain_words')} if plan['capability'] == 'paper_search' else {'provider': plan['scope'].get('provider')},
                    'assumptions': plan.get('assumptions', []), 'deduplication': 'dsh_workspace',
                    'tracking': plan.get('tracking', {'enabled': False}),
-                   'omitted_sources': list(omitted_sources), 'editions': plan['scope'].get('editions', []),
-                   'year_only': all('edition' in job for job in queries)}
+                   'omitted_sources': list(omitted_sources), 'editions': [
+                       job['edition'].replace(' ', '').lower() for job in queries if 'edition' in job],
+                   'year_only': all(job.get('by_year', False) for job in queries)}
         with self.transaction():
             self.db.execute("INSERT INTO runs VALUES (?, ?, 'collecting')", (run_id, encode(payload)))
             self.db.executemany('INSERT INTO jobs VALUES (?, ?, ?)', [(run_id, job['id'], encode(job)) for job in queries])

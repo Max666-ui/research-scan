@@ -192,10 +192,6 @@ def validate_plan(value, strict=False, *, registry=None):
                 if type(number) is not int or not minimum <= number <= maximum:
                     issue(path, f'{path} 须为 {minimum}–{maximum} 的整数')
     sources = strings(scope, 'sources', 'scope.sources', required=True)
-    conferences = ()
-    if spec and spec.id == 'paper_search':
-        from paper_search.proceedings import PROCEEDINGS, edition_selection
-        conferences = PROCEEDINGS
     if spec and sources:
         catalog = load_registry() if registry is None else registry
         registry_errors = validate_registry(catalog)
@@ -203,15 +199,15 @@ def validate_plan(value, strict=False, *, registry=None):
             errors.extend(registry_errors)
         else:
             implemented = [source.id for source in sources_for(catalog, spec.id) if source.implemented]
-            selectable = '、'.join([*implemented, *conferences]) or '无'
+            selectable = '、'.join(implemented) or '无'
             resolved = set()
             for i, name in enumerate(scope['sources']):
-                if name not in sources or name in conferences:
+                if name not in sources:
                     continue
                 path = f'scope.sources[{i}]'
                 source = resolve_source_id(catalog, name, spec.id)
                 if source is None:
-                    issue(path, '来源 ID 或别名与 capability 不匹配')
+                    issue(path, f'来源不可用，当前可选：{selectable}', 'source_unavailable')
                 elif not source.implemented:
                     issue(path, f'该来源尚未接入，当前可选：{selectable}', 'source_not_implemented')
                 elif source.id in resolved:
@@ -239,19 +235,27 @@ def validate_plan(value, strict=False, *, registry=None):
     if len(days) == 2 and days['from'] > days['to']:
         issue('scope.to', '结束日期早于开始日期')
     if spec and spec.id == 'paper_search':
+        from paper_search.proceedings import PROCEEDINGS, edition_selection, matching_editions
         editions = strings(scope, 'editions', 'scope.editions')
         selected = {}
         try:
             selected = edition_selection(editions)
         except ValueError as error:
             issue('scope.editions', str(error))
-        for source in sources:
-            if source in PROCEEDINGS and source not in selected:
-                issue('scope.editions', f'来源 {source} 必须指定已接入届次')
         if set(selected).difference(sources):
             issue('scope.editions', '届次对应的会议须同时选入 sources')
-        if any(source not in PROCEEDINGS for source in sources) and len(days) != 2:
-            issue('scope.from', '非会议来源必须指定 from/to')
+        if len(days) != 2 and any(name not in selected for name in sources):
+            issue('scope.from', '请提供 from/to，会议和其他论文来源共用日期范围')
+        if len(days) == 2:
+            for source in sources:
+                if source not in PROCEEDINGS:
+                    continue
+                matches = matching_editions(source, scope['from'], scope['to'], selected)
+                if not matches or selected.get(source, set()) - {int(e.year) for e in matches}:
+                    issue('scope.sources', f'{source} 在该窗口没有匹配的已接入届次，检查日期和 editions')
+                for e in matches:
+                    if e.needs_review(scope['from'], scope['to']):
+                        warn('scope.sources', f'{e.key} 仅有年份，无法确认在日期范围内，列入待核验')
         categories = strings(scope, 'arxiv_categories', 'scope.arxiv_categories')
         if any(not re.fullmatch(r'[a-zA-Z-]+(?:\.[A-Za-z-]+)?', c) for c in categories):
             issue('scope.arxiv_categories', 'arXiv 分类必须为分类 ID，如 cs.AI 或 math.PR')
